@@ -12,7 +12,7 @@ use relm4::gtk::glib;
 use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
 
-use super::{ColorScheme, ViewMode, WindowSettings};
+use super::{ColorScheme, PaneBackground, ViewMode, WindowSettings};
 use crate::constants::APP_VER;
 
 const CONFIG_HEADER: &str = "# Silk Configuration (TOML)\n# ";
@@ -32,9 +32,9 @@ static WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
 pub struct Settings {
     pub view_mode: ViewMode,
     pub color_scheme: ColorScheme,
-    pub editor_background: Option<String>,
-    pub preview_background: Option<String>,
     pub sync_scroll: bool,
+    pub editor_background: PaneBackground,
+    pub preview_background: PaneBackground,
     pub window: WindowSettings,
 }
 
@@ -43,8 +43,8 @@ impl Default for Settings {
         Self {
             view_mode: ViewMode::default(),
             color_scheme: ColorScheme::default(),
-            editor_background: None,
-            preview_background: None,
+            editor_background: PaneBackground::default(),
+            preview_background: PaneBackground::default(),
             sync_scroll: true,
             window: WindowSettings::default(),
         }

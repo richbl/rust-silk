@@ -1,6 +1,7 @@
 //! Tests for the pure logic behind the Preferences dialog
 
 use super::*;
+use crate::settings::PaneBackground;
 use crate::settings::WindowSettings;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -22,43 +23,22 @@ fn assert_rgb(color: &gdk::RGBA, (r, g, b): (f32, f32, f32)) {
 
 fn with_backgrounds(editor: Option<&str>, preview: Option<&str>) -> Settings {
     Settings {
-        editor_background: editor.map(str::to_owned),
-        preview_background: preview.map(str::to_owned),
+        editor_background: editor.map_or_else(PaneBackground::default, PaneBackground::on),
+        preview_background: preview.map_or_else(PaneBackground::default, PaneBackground::on),
         ..Settings::default()
+    }
+}
+
+// A background that is switched off but still remembers its color
+fn remembered(color: &str) -> PaneBackground {
+    PaneBackground {
+        enabled: false,
+        color: Some(color.to_owned()),
     }
 }
 
 // -------------------------------------------------------------------------
 // toggle
-// -------------------------------------------------------------------------
-
-#[test]
-fn toggle_truth_table() {
-    // (current, on, expected)
-    let cases = [
-        (None, true, Some(DEFAULT)),
-        (Some("#abcdef"), true, Some("#abcdef")),
-        (None, false, None),
-        (Some("#abcdef"), false, None),
-    ];
-    for (current, on, expected) in cases {
-        let result = toggle(current.map(str::to_owned), on, DEFAULT);
-        assert_eq!(
-            result.as_deref(),
-            expected,
-            "current = {current:?}, on = {on}"
-        );
-    }
-}
-
-#[test]
-fn toggle_on_keeps_existing_color_even_if_it_differs_from_default() {
-    let result = toggle(Some("#123456".to_owned()), true, DEFAULT);
-    assert_eq!(result.as_deref(), Some("#123456"));
-}
-
-// -------------------------------------------------------------------------
-// color_or_default
 // -------------------------------------------------------------------------
 
 #[test]
@@ -174,34 +154,35 @@ fn apply_same_value_produces_equal_settings() {
 }
 
 // -------------------------------------------------------------------------
-// apply: custom backgrounds
+// color_or_default
 // -------------------------------------------------------------------------
 
 #[test]
 fn apply_editor_custom_on_starts_from_default_color() {
     let next = apply(&Settings::default(), PrefsMsg::EditorCustom(true), DEFAULT);
-    assert_eq!(next.editor_background.as_deref(), Some(DEFAULT));
-    assert_eq!(next.preview_background, None);
+    assert_eq!(next.editor_background.active_color(), Some(DEFAULT));
+    assert_eq!(next.preview_background, PaneBackground::default());
 }
 
 #[test]
 fn apply_preview_custom_on_starts_from_default_color() {
     let next = apply(&Settings::default(), PrefsMsg::PreviewCustom(true), DEFAULT);
-    assert_eq!(next.preview_background.as_deref(), Some(DEFAULT));
-    assert_eq!(next.editor_background, None);
+    assert_eq!(next.preview_background.active_color(), Some(DEFAULT));
+    assert_eq!(next.editor_background, PaneBackground::default());
 }
 
+// Renamed: "off" now disables and remembers instead of clearing
 #[test]
-fn apply_custom_off_clears_only_that_background() {
+fn apply_custom_off_disables_only_that_background_and_remembers_its_color() {
     let current = with_backgrounds(Some("#111111"), Some("#222222"));
 
     let next = apply(&current, PrefsMsg::EditorCustom(false), DEFAULT);
-    assert_eq!(next.editor_background, None);
-    assert_eq!(next.preview_background.as_deref(), Some("#222222"));
+    assert_eq!(next.editor_background, remembered("#111111"));
+    assert_eq!(next.preview_background, PaneBackground::on("#222222"));
 
     let next = apply(&current, PrefsMsg::PreviewCustom(false), DEFAULT);
-    assert_eq!(next.editor_background.as_deref(), Some("#111111"));
-    assert_eq!(next.preview_background, None);
+    assert_eq!(next.editor_background, PaneBackground::on("#111111"));
+    assert_eq!(next.preview_background, remembered("#222222"));
 }
 
 #[test]
@@ -225,7 +206,7 @@ fn apply_editor_color_updates_only_when_override_is_on() -> TestResult {
     let next = apply(&current, PrefsMsg::EditorColor(picked), DEFAULT);
     let stored = next
         .editor_background
-        .as_deref()
+        .active_color()
         .ok_or("override must stay on")?;
     let parsed = parse_color(stored).ok_or("stored color must be parseable")?;
 
@@ -233,7 +214,7 @@ fn apply_editor_color_updates_only_when_override_is_on() -> TestResult {
     assert!((parsed.red() - 0.2).abs() < 0.005, "got {stored}");
     assert!((parsed.green() - 0.4).abs() < 0.005, "got {stored}");
     assert!((parsed.blue() - 0.6).abs() < 0.005, "got {stored}");
-    assert_eq!(next.preview_background.as_deref(), Some("#222222"));
+    assert_eq!(next.preview_background.active_color(), Some("#222222"));
     Ok(())
 }
 
@@ -245,12 +226,12 @@ fn apply_preview_color_updates_only_when_override_is_on() -> TestResult {
     let next = apply(&current, PrefsMsg::PreviewColor(picked), DEFAULT);
     let stored = next
         .preview_background
-        .as_deref()
+        .active_color()
         .ok_or("override must stay on")?;
     let parsed = parse_color(stored).ok_or("stored color must be parseable")?;
 
     assert_rgb(&parsed, (1.0, 0.0, 0.0));
-    assert_eq!(next.editor_background.as_deref(), Some("#111111"));
+    assert_eq!(next.editor_background.active_color(), Some("#111111"));
     Ok(())
 }
 
@@ -291,8 +272,8 @@ fn apply_sync_replaces_all_settings() {
     let incoming = Settings {
         view_mode: ViewMode::EditorOnly,
         color_scheme: ColorScheme::Light,
-        editor_background: Some("#abcdef".to_owned()),
-        preview_background: Some("#fedcba".to_owned()),
+        editor_background: PaneBackground::on("#abcdef"),
+        preview_background: PaneBackground::on("#fedcba"),
         sync_scroll: true,
         window: WindowSettings {
             width: 900,
@@ -315,4 +296,48 @@ fn apply_does_not_modify_its_input() {
 
     let _ = apply(&current, PrefsMsg::EditorCustom(false), DEFAULT);
     assert_eq!(current, snapshot);
+}
+
+#[test]
+fn apply_custom_on_restores_remembered_color_instead_of_default() {
+    let current = Settings {
+        editor_background: remembered("#111111"),
+        preview_background: remembered("#222222"),
+        ..Settings::default()
+    };
+
+    let next = apply(&current, PrefsMsg::EditorCustom(true), DEFAULT);
+    assert_eq!(next.editor_background, PaneBackground::on("#111111"));
+    assert_eq!(next.preview_background, remembered("#222222"));
+
+    let next = apply(&current, PrefsMsg::PreviewCustom(true), DEFAULT);
+    assert_eq!(next.preview_background, PaneBackground::on("#222222"));
+}
+
+#[test]
+fn apply_off_then_on_round_trips_the_picked_color() {
+    let on = apply(&Settings::default(), PrefsMsg::EditorCustom(true), DEFAULT);
+    let picked = apply(
+        &on,
+        PrefsMsg::EditorColor(gdk::RGBA::new(0.2, 0.4, 0.6, 1.0)),
+        DEFAULT,
+    );
+    let off = apply(&picked, PrefsMsg::EditorCustom(false), DEFAULT);
+    assert!(!off.editor_background.enabled);
+
+    assert_eq!(apply(&off, PrefsMsg::EditorCustom(true), DEFAULT), picked);
+}
+
+#[test]
+fn apply_color_while_off_leaves_remembered_color_untouched() {
+    let current = Settings {
+        editor_background: remembered("#111111"),
+        ..Settings::default()
+    };
+    let picked = gdk::RGBA::new(0.9, 0.8, 0.7, 1.0);
+
+    assert_eq!(
+        apply(&current, PrefsMsg::EditorColor(picked), DEFAULT),
+        current
+    );
 }

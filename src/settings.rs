@@ -10,11 +10,13 @@
 //! - `persistence`: the `Settings` struct and its TOML load/save
 //! - `color`: color parsing, luminance and palette helpers
 
+mod background;
 mod color;
 mod persistence;
 mod view;
 mod window;
 
+pub use background::PaneBackground;
 pub use color::{default_custom_color, is_light, parse_color, readable_foreground, scheme_palette};
 pub use persistence::Settings;
 pub use view::{ColorScheme, ViewMode};

@@ -32,7 +32,7 @@ impl App {
     // Reload the preview shell with the current appearance settings
     pub(super) fn reload_shell(&mut self) {
         self.preview_ready = false;
-        let background = self.settings.preview_background.as_deref();
+        let background = self.settings.preview_background.active_color();
         let rgba = background
             .and_then(parse_color)
             .unwrap_or(gdk::RGBA::new(0.0, 0.0, 0.0, 0.0));

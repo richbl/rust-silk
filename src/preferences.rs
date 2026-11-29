@@ -38,16 +38,6 @@ fn color_or_default(css: Option<&str>, default: &str) -> gdk::RGBA {
         .unwrap_or(gdk::RGBA::WHITE)
 }
 
-// Handle toggling custom color settings: turning an override on keeps an existing color,
-// or starts from `default`
-fn toggle(current: Option<String>, on: bool, default: &str) -> Option<String> {
-    match (current, on) {
-        (Some(c), true) => Some(c),
-        (None, true) => Some(default.to_owned()),
-        (_, false) => None,
-    }
-}
-
 // The decision table of the dialog: current state + message in, next state out
 fn apply(current: &Settings, msg: PrefsMsg, default_color: &str) -> Settings {
     let mut next = current.clone();
@@ -57,22 +47,11 @@ fn apply(current: &Settings, msg: PrefsMsg, default_color: &str) -> Settings {
         PrefsMsg::SyncScroll(on) => next.sync_scroll = on,
         PrefsMsg::ViewMode(mode) => next.view_mode = mode,
         PrefsMsg::Scheme(scheme) => next.color_scheme = scheme,
-        PrefsMsg::EditorCustom(on) => {
-            next.editor_background = toggle(next.editor_background.take(), on, default_color);
-        }
-        PrefsMsg::PreviewCustom(on) => {
-            next.preview_background = toggle(next.preview_background.take(), on, default_color);
-        }
-        // Ignore color notifications while the override is off
-        PrefsMsg::EditorColor(rgba) => {
-            if next.editor_background.is_some() {
-                next.editor_background = Some(rgba.to_str().to_string());
-            }
-        }
+        PrefsMsg::EditorCustom(on) => next.editor_background.set_enabled(on, default_color),
+        PrefsMsg::PreviewCustom(on) => next.preview_background.set_enabled(on, default_color),
+        PrefsMsg::EditorColor(rgba) => next.editor_background.set_color(rgba.to_str().to_string()),
         PrefsMsg::PreviewColor(rgba) => {
-            if next.preview_background.is_some() {
-                next.preview_background = Some(rgba.to_str().to_string());
-            }
+            next.preview_background.set_color(rgba.to_str().to_string());
         }
     }
 
@@ -113,7 +92,7 @@ impl SimpleComponent for Preferences {
 
                 add = &adw::PreferencesGroup {
                     set_title: "Appearance",
-                    set_description: Some("By default, Silk follows the system light or dark style."),
+                    set_description: Some("Silk follows the system light or dark style by default. Custom backgrounds override each pane, and text color adjusts automatically."),
 
                     #[name = "scheme_row"]
                     add = &adw::ComboRow {
@@ -122,17 +101,12 @@ impl SimpleComponent for Preferences {
                         #[watch]
                         set_selected: model.settings.color_scheme.index(),
                     },
-                },
-
-                add = &adw::PreferencesGroup {
-                    set_title: "Custom Backgrounds",
-                    set_description: Some("Override the background of each pane. Text color adjusts automatically."),
 
                     #[name = "editor_row"]
                     add = &adw::SwitchRow {
                         set_title: "Editor Background",
                         #[watch]
-                        set_active: model.settings.editor_background.is_some(),
+                        set_active: model.settings.editor_background.enabled,
 
                         #[name = "editor_color"]
                         add_suffix = &gtk::ColorDialogButton {
@@ -142,17 +116,19 @@ impl SimpleComponent for Preferences {
                                 .with_alpha(false)
                                 .build(),
                             #[watch]
-                            set_sensitive: model.settings.editor_background.is_some(),
+                            set_sensitive: model.settings.editor_background.enabled,
                             #[watch]
-                            set_rgba: &color_or_default(model.settings.editor_background.as_deref(),&default_custom_color(),),
+                            set_rgba: &color_or_default(
+                                model.settings.editor_background.color.as_deref(),
+                                &default_custom_color(),
+                            ),
                         },
                     },
-
                     #[name = "preview_row"]
                     add = &adw::SwitchRow {
                         set_title: "Preview Background",
                         #[watch]
-                        set_active: model.settings.preview_background.is_some(),
+                        set_active: model.settings.preview_background.enabled,
 
                         #[name = "preview_color"]
                         add_suffix = &gtk::ColorDialogButton {
@@ -162,9 +138,12 @@ impl SimpleComponent for Preferences {
                                 .with_alpha(false)
                                 .build(),
                             #[watch]
-                            set_sensitive: model.settings.preview_background.is_some(),
+                            set_sensitive: model.settings.preview_background.enabled,
                             #[watch]
-                            set_rgba: &color_or_default(model.settings.preview_background.as_deref(),&default_custom_color(),),
+                            set_rgba: &color_or_default(
+                                model.settings.preview_background.color.as_deref(),
+                                &default_custom_color(),
+                            ),
                         },
                     },
                 },
