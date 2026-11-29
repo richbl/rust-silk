@@ -32,8 +32,8 @@ fn default_values() {
     let s = Settings::default();
     assert_eq!(s.view_mode, ViewMode::Both);
     assert_eq!(s.color_scheme, ColorScheme::System);
-    assert_eq!(s.editor_background, None);
-    assert_eq!(s.preview_background, None);
+    assert_eq!(s.editor_background, PaneBackground::default());
+    assert_eq!(s.preview_background, PaneBackground::default());
     assert_eq!(s.window, WindowSettings::default());
 }
 
@@ -51,8 +51,8 @@ fn toml_round_trip_fully_populated() -> TestResult {
     let original = Settings {
         view_mode: ViewMode::PreviewOnly,
         color_scheme: ColorScheme::Dark,
-        editor_background: Some("rgb(10,20,30)".to_owned()),
-        preview_background: Some("#abcdef".to_owned()),
+        editor_background: PaneBackground::on("rgb(10,20,30)"),
+        preview_background: PaneBackground::on("#abcdef"),
         sync_scroll: true,
         window: WindowSettings {
             width: 1024,
@@ -151,8 +151,8 @@ fn to_config_text_is_valid_toml_that_round_trips() -> TestResult {
     let original = Settings {
         view_mode: ViewMode::EditorOnly,
         color_scheme: ColorScheme::Light,
-        editor_background: Some("#123456".to_owned()),
-        preview_background: None,
+        editor_background: PaneBackground::on("#123456"),
+        preview_background: PaneBackground::default(),
         sync_scroll: true,
         window: WindowSettings {
             width: 800,
@@ -274,8 +274,8 @@ fn save_then_load_round_trips() -> TestResult {
     let original = Settings {
         view_mode: ViewMode::PreviewOnly,
         color_scheme: ColorScheme::Dark,
-        editor_background: Some("rgb(1,2,3)".to_owned()),
-        preview_background: Some("#fedcba".to_owned()),
+        editor_background: PaneBackground::on("rgb(1,2,3)"),
+        preview_background: PaneBackground::on("#fedcba"),
         sync_scroll: true,
         window: WindowSettings {
             width: 1111,

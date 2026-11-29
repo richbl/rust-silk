@@ -260,10 +260,16 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 # v0.2.0
 
 view_mode = "both"
-color_scheme = "dark"
-editor_background = "rgb(224,224,151)"
-preview_background = "rgb(210,137,133)"
+color_scheme = "light"
 sync_scroll = true
+
+[editor_background]
+enabled = false
+color = "rgb(51,209,122)"
+
+[preview_background]
+enabled = true
+color = "rgb(246,211,45)"
 
 [window]
 width = 1200

@@ -6,7 +6,9 @@ use relm4::prelude::*;
 
 use super::{App, Msg};
 use crate::preferences::PrefsMsg;
-use crate::settings::{Settings, parse_color, readable_foreground, scheme_palette};
+use crate::settings::{
+    Settings, default_custom_color, parse_color, readable_foreground, scheme_palette,
+};
 
 // Which side effects a settings change requires
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -24,8 +26,10 @@ impl Effects {
         let color_scheme = old.color_scheme != new.color_scheme;
         Self {
             color_scheme,
-            editor_css: old.editor_background != new.editor_background,
-            reload_shell: color_scheme || old.preview_background != new.preview_background,
+            editor_css: old.editor_background.active_color()
+                != new.editor_background.active_color(),
+            reload_shell: color_scheme
+                || old.preview_background.active_color() != new.preview_background.active_color(),
         }
     }
 }
@@ -47,7 +51,7 @@ impl App {
     // Apply the editor CSS: custom background if set, otherwise the resolved scheme palette
     pub(super) fn apply_editor_css(&self) {
         let css = editor_css_text(
-            self.settings.editor_background.as_deref(),
+            self.settings.editor_background.active_color(),
             adw::StyleManager::default().is_dark(),
         );
         self.editor_css.load_from_string(&css);
@@ -96,6 +100,18 @@ impl App {
             Msg::SettingsChanged(settings) => {
                 self.apply_settings(settings, true);
             }
+            Msg::SetEditorBackground(on) => {
+                let mut next = self.settings.clone();
+                next.editor_background
+                    .set_enabled(on, &default_custom_color());
+                self.apply_settings(next, false);
+            }
+            Msg::SetPreviewBackground(on) => {
+                let mut next = self.settings.clone();
+                next.preview_background
+                    .set_enabled(on, &default_custom_color());
+                self.apply_settings(next, false);
+            }
             _ => unreachable!("settings handler called with unexpected message"),
         }
     }
@@ -119,6 +135,7 @@ pub(super) fn build_editor_css() -> gtk::CssProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::PaneBackground;
     use crate::settings::{ColorScheme, ViewMode, WindowSettings};
 
     // ---------------------------------------------------------------------
@@ -177,7 +194,7 @@ mod tests {
     fn editor_background_change_regenerates_editor_css_only() {
         let old = Settings::default();
         let new = Settings {
-            editor_background: Some("#123456".to_owned()),
+            editor_background: PaneBackground::on("#123456"),
             ..old.clone()
         };
         assert_eq!(
@@ -194,7 +211,7 @@ mod tests {
     fn preview_background_change_reloads_shell_only() {
         let old = Settings::default();
         let new = Settings {
-            preview_background: Some("#123456".to_owned()),
+            preview_background: PaneBackground::on("#123456"),
             ..old.clone()
         };
         assert_eq!(
@@ -210,8 +227,8 @@ mod tests {
     #[test]
     fn clearing_a_background_counts_as_a_change() {
         let old = Settings {
-            editor_background: Some("#123456".to_owned()),
-            preview_background: Some("#654321".to_owned()),
+            editor_background: PaneBackground::on("#123456"),
+            preview_background: PaneBackground::on("#654321"),
             ..Settings::default()
         };
         let new = Settings::default();
@@ -230,8 +247,8 @@ mod tests {
         let old = Settings::default();
         let new = Settings {
             color_scheme: ColorScheme::Light,
-            editor_background: Some("#111111".to_owned()),
-            preview_background: Some("#222222".to_owned()),
+            editor_background: PaneBackground::on("#111111"),
+            preview_background: PaneBackground::on("#222222"),
             ..old.clone()
         };
         assert_eq!(

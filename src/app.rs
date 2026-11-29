@@ -21,7 +21,7 @@ use crate::settings::{ColorScheme, Settings, ViewMode, WindowSettings};
 
 // The menu! macro below refers to these action types by name
 use actions::{AboutAction, PreferencesAction, SaveAsAction, register_window_actions};
-use view_menu::{ViewRadios, build_view_popover};
+use view_menu::{ViewControls, build_view_popover};
 
 /// Issue tracker used by the "Report an issue" row
 const ISSUE_URL: &str = "https://github.com/richbl/rust-silk/issues/new?template=issue-report.md";
@@ -52,6 +52,8 @@ pub enum Msg {
     SetViewMode(ViewMode),
     SetColorScheme(ColorScheme),
     SettingsChanged(Settings),
+    SetEditorBackground(bool),
+    SetPreviewBackground(bool),
     EditorScrolled(f64),
     PreviewScrolled(f64),
     StyleChanged,
@@ -70,7 +72,7 @@ pub struct App {
     editor_vert_adj: gtk::Adjustment,
     sync: ScrollSync,
     preferences: Controller<Preferences>,
-    radios: ViewRadios,
+    controls: ViewControls,
     settings: Settings,
     file: Option<gio::File>,
     dirty: bool,
@@ -99,9 +101,10 @@ fn save_enabled(dirty: bool, has_file: bool) -> bool {
 // The Markdown shown in a fresh editor buffer
 fn welcome_text() -> String {
     format!(
-        "# Welcome to {APP_NAME}\n\n## {ABOUT}\n\nStart typing **Markdown** on the left, \
+        "# Welcome to {APP_NAME}\n\n---\n\n## {ABOUT}\n\nStart typing **Markdown** on the left, \
         and it'll get rendered on the right.\n\n- Open, edit and save files\n\
-        - Choose which panes to show\n- Customize color themes/background colors in *Preferences*\n"
+        - Choose which panes to show\n- Customize color themes/background colors in *Preferences*\n\n\
+        ---\n"
     )
 }
 
@@ -396,7 +399,7 @@ impl SimpleComponent for App {
         model
             .web_view
             .set_visible(model.settings.view_mode.shows_preview());
-        model.radios.sync(&model.settings);
+        model.controls.sync(&model.settings);
         model.sync_save_action();
     }
 
@@ -415,7 +418,7 @@ impl SimpleComponent for App {
         let web_view = preview::build_preview(&sender);
         let editor_css = appearance::build_editor_css();
         let toasts = adw::ToastOverlay::new();
-        let (view_popover, radios) = build_view_popover(&sender, &settings);
+        let (view_popover, controls) = build_view_popover(&sender, &settings);
         let editor_vert_adj = scroll::build_editor_adjustment(&sender);
         let preferences = Preferences::builder()
             .launch(settings.clone())
@@ -430,7 +433,7 @@ impl SimpleComponent for App {
             editor_vert_adj,
             sync: ScrollSync::default(),
             preferences,
-            radios,
+            controls,
             settings,
             file: None,
             dirty: false,
@@ -496,7 +499,11 @@ impl SimpleComponent for App {
 
             msg @ (Msg::EditorScrolled(_) | Msg::PreviewScrolled(_)) => self.update_scroll(&msg),
 
-            msg @ (Msg::SetViewMode(_) | Msg::SetColorScheme(_) | Msg::SettingsChanged(_)) => {
+            msg @ (Msg::SetViewMode(_)
+            | Msg::SetColorScheme(_)
+            | Msg::SetEditorBackground(_)
+            | Msg::SetPreviewBackground(_)
+            | Msg::SettingsChanged(_)) => {
                 self.update_settings(msg);
             }
 
