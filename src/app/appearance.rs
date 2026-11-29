@@ -62,7 +62,7 @@ impl App {
         let old = std::mem::replace(&mut self.settings, new);
 
         if let Err(e) = self.settings.save() {
-            eprintln!("silk: could not save settings: {e}");
+            eprintln!("Silk: could not save settings: {e}");
         }
 
         let effects = Effects::between(&old, &self.settings);

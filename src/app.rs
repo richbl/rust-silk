@@ -15,7 +15,7 @@ use scroll::ScrollSync;
 use std::path::Path;
 use webkit6::WebView;
 
-use crate::constants::{ABOUT, APP_ID, APP_NAME, APP_VER};
+use crate::constants::{ABOUT, APP_ID, APP_NAME};
 use crate::preferences::Preferences;
 use crate::settings::{ColorScheme, Settings, ViewMode, WindowSettings};
 
@@ -99,7 +99,7 @@ fn save_enabled(dirty: bool, has_file: bool) -> bool {
 // The Markdown shown in a fresh editor buffer
 fn welcome_text() -> String {
     format!(
-        "# Welcome to {APP_NAME} {APP_VER}\n\n## {ABOUT}\n\nStart typing **Markdown** on the left, \
+        "# Welcome to {APP_NAME}\n\n## {ABOUT}\n\nStart typing **Markdown** on the left, \
         and it'll get rendered on the right.\n\n- Open, edit and save files\n\
         - Choose which panes to show\n- Customize color themes/background colors in *Preferences*\n"
     )
@@ -214,7 +214,7 @@ fn connect_close_request(
         };
 
         if let Err(e) = settings.save() {
-            eprintln!("silk: could not save window state: {e}");
+            eprintln!("Silk: could not save window state: {e}");
         }
 
         glib::Propagation::Proceed
@@ -254,9 +254,22 @@ fn center_paned(paned: &gtk::Paned) {
     });
 }
 
+// If a file was supplied on the command line (or via "Open With…"), load it into the editor
+fn load_initial_file(file: gio::File, sender: ComponentSender<App>) {
+    glib::spawn_future_local(async move {
+        match file.load_contents_future().await {
+            Ok((bytes, _)) => match String::from_utf8(bytes.to_vec()) {
+                Ok(text) => sender.input(Msg::Loaded(file, text)),
+                Err(_) => sender.input(Msg::Toast("That file is not valid UTF-8 text".into())),
+            },
+            Err(e) => sender.input(Msg::Toast(format!("Could not open file: {}", e.message()))),
+        }
+    });
+}
+
 #[relm4::component(pub)]
 impl SimpleComponent for App {
-    type Init = ();
+    type Init = Option<gio::File>;
     type Input = Msg;
     type Output = ();
 
@@ -388,7 +401,7 @@ impl SimpleComponent for App {
     }
 
     fn init(
-        _init: Self::Init,
+        init: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -443,6 +456,10 @@ impl SimpleComponent for App {
         connect_close_request(&root, &buffer, &sender);
         register_window_actions(&root, &sender);
         model.sync_save_action();
+
+        if let Some(file) = init {
+            load_initial_file(file, sender);
+        }
 
         ComponentParts { model, widgets }
     }

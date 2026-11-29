@@ -3,15 +3,28 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+    thread,
+    time::Duration,
 };
 
 use relm4::gtk::glib;
+use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
 
 use super::{ColorScheme, ViewMode, WindowSettings};
 use crate::constants::APP_VER;
 
 const CONFIG_HEADER: &str = "# Silk Configuration (TOML)\n# ";
+
+/// How many times to retry acquiring the exclusive write lock before giving up
+const LOCK_RETRIES: u32 = 5;
+
+/// How long to sleep between lock-acquisition attempts
+const LOCK_RETRY_DELAY: Duration = Duration::from_millis(20);
+
+/// Counter used to build unique temp-file names within a process
+static WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// Settings elements
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -49,7 +62,7 @@ impl Settings {
         Self::load_from(&Self::path())
     }
 
-    /// Save settings atomically to the config file
+    /// Save settings to the config file, serializing concurrent writes
     pub fn save(&self) -> io::Result<()> {
         self.save_to(&Self::path())
     }
@@ -58,7 +71,7 @@ impl Settings {
     fn load_from(path: &Path) -> Self {
         let mut settings: Self = match fs::read_to_string(path) {
             Ok(text) => toml::from_str(&text).unwrap_or_else(|e| {
-                eprintln!("silk: ignoring malformed settings: {e}");
+                eprintln!("Silk: ignoring malformed settings: {e}");
                 Self::default()
             }),
             Err(_) => Self::default(),
@@ -83,7 +96,46 @@ impl Settings {
 
         let text = self.to_config_text()?;
 
-        let tmp = path.with_extension("toml.tmp");
+        // Stable sibling lock file
+        let lock_path = path.with_extension("toml.lock");
+        let lock_file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&lock_path)?;
+
+        // Get an exclusive (non-blocking) lock, retrying a few times
+        let mut locked = false;
+        for _ in 0..LOCK_RETRIES {
+            match flock(&lock_file, FlockOperation::NonBlockingLockExclusive) {
+                Ok(()) => {
+                    locked = true;
+                    break;
+                }
+                Err(rustix::io::Errno::WOULDBLOCK) => thread::sleep(LOCK_RETRY_DELAY),
+                Err(e) => {
+                    eprintln!("Silk: flock on config file failed ({e}); saving without lock");
+                    break;
+                }
+            }
+        }
+        if !locked {
+            eprintln!(
+                "Silk: could not acquire config lock after {LOCK_RETRIES} retries; \
+                 saving best-effort"
+            );
+        }
+
+        // Unique temp file name: PID + counter
+        let seq = WRITE_SEQ.fetch_add(1, Ordering::Relaxed);
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("config");
+        let tmp_name = format!(".{stem}.{}.{seq}.tmp", std::process::id());
+        let tmp = path.with_file_name(tmp_name);
+
+        // Write: temp file + rename
         let result = (|| {
             let mut file = fs::File::create(&tmp)?;
             file.write_all(text.as_bytes())?;
@@ -94,6 +146,10 @@ impl Settings {
         if result.is_err() {
             let _ = fs::remove_file(&tmp);
         }
+
+        // `lock_file` drops here, releasing the lock... be free!
+        drop(lock_file);
+
         result
     }
 }
