@@ -31,10 +31,10 @@ const EXEC_MODE: u32 = 0o755;
 const DATA_MODE: u32 = 0o644;
 
 /// The non-GUI action requested on Silk's command line
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CommandLineAction {
-    /// Start the GTK application normally
-    Launch,
+    /// Start the GTK application, optionally opening `file`
+    Launch(Option<PathBuf>),
     /// Print the command-line help and exit
     Help,
     /// Install Silk for the current user and exit
@@ -50,7 +50,9 @@ fn help_text() -> String {
     format!(
         "{APP_NAME} {APP_VER}\n\n\
         {ABOUT}\n\n\
-        {ANSI_UNDERLINE_ON}Usage:{ANSI_UNDERLINE_OFF} {APP_EXECUTABLE} [OPTION]\n\n\
+        {ANSI_UNDERLINE_ON}Usage:{ANSI_UNDERLINE_OFF} {APP_EXECUTABLE} [FILE | OPTION]\n\n\
+        {ANSI_UNDERLINE_ON}Arguments:{ANSI_UNDERLINE_OFF}\n\
+          FILE             Markdown file to open on startup\n\n\
         {ANSI_UNDERLINE_ON}Options:{ANSI_UNDERLINE_OFF}\n\
           -h, --help       Print this help and exit\n\
           -i, --install    Install {APP_NAME} for the current user\n\
@@ -60,18 +62,37 @@ fn help_text() -> String {
 
 /// Parse Silk-specific command-line options
 ///
-/// With no options Silk starts its graphical interface. Only one of the supported options may
-/// be used at a time
+/// With no arguments Silk starts its graphical interface. A single positional `FILE` path
+/// (not starting with `-`) opens that file on startup
 ///
 /// # Errors
-/// Returns an error for invalid UTF-8, unsupported options, or multiple options
+/// Returns an error for invalid UTF-8, unsupported options, multiple options, or a flag
+/// combined with a file path
 pub fn parse_command_line(args: impl IntoIterator<Item = OsString>) -> Result<CommandLineAction> {
-    let mut action = CommandLineAction::Launch;
+    let mut action: CommandLineAction = CommandLineAction::Launch(None);
 
     for arg in args {
         let arg = arg
             .to_str()
             .context("command-line arguments must be valid UTF-8")?;
+
+        // A non-flag argument is treated as a file path
+        if !arg.starts_with('-') {
+            match action {
+                CommandLineAction::Launch(None) => {
+                    action = CommandLineAction::Launch(Some(PathBuf::from(arg)));
+                }
+                CommandLineAction::Launch(Some(_)) => {
+                    bail!("only one file path may be supplied\n\n{}", help_text());
+                }
+                _ => bail!(
+                    "a file path and an option flag may not be combined\n\n{}",
+                    help_text()
+                ),
+            }
+            continue;
+        }
+
         let requested = match arg {
             "-h" | "--help" => CommandLineAction::Help,
             "-i" | "--install" => CommandLineAction::Install,
@@ -79,9 +100,19 @@ pub fn parse_command_line(args: impl IntoIterator<Item = OsString>) -> Result<Co
             _ => bail!("unknown option `{arg}`\n\n{}", help_text()),
         };
 
-        if action != CommandLineAction::Launch {
+        // A flag and a file path may not be combined
+        if matches!(action, CommandLineAction::Launch(Some(_))) {
+            bail!(
+                "a file path and an option flag may not be combined\n\n{}",
+                help_text()
+            );
+        }
+
+        // Two flags may not be combined
+        if !matches!(action, CommandLineAction::Launch(None)) {
             bail!("only one option may be supplied\n\n{}", help_text());
         }
+
         action = requested;
     }
 
@@ -191,14 +222,24 @@ fn exec_quote(path: &Path) -> Result<String> {
 
 /// The `.desktop` file text with `Exec=` pointing at the installed executable
 fn render_desktop(template: &str, executable: &Path) -> Result<String> {
-    let exec = format!("Exec={}", exec_quote(executable)?);
+    let program = exec_quote(executable)?;
     let mut found = false;
-    let mut out = String::with_capacity(template.len() + exec.len());
+    let mut out = String::with_capacity(template.len() + program.len());
 
     for line in template.lines() {
-        if line.starts_with("Exec=") {
-            out.push_str(&exec);
+        if let Some(rest) = line.strip_prefix("Exec=") {
+            // Keep the template's field codes (e.g. `%U`) that follow the program name
+            let args = rest.split_once(' ').map_or("", |(_, args)| args.trim());
+            out.push_str("Exec=");
+            out.push_str(&program);
+            if !args.is_empty() {
+                out.push(' ');
+                out.push_str(args);
+            }
             found = true;
+        } else if line.starts_with("Icon=") {
+            out.push_str("Icon=");
+            out.push_str(APP_ID);
         } else {
             out.push_str(line);
         }
@@ -420,7 +461,7 @@ mod tests {
     fn command_line_options_select_the_requested_action() {
         assert_eq!(
             parse_command_line(Vec::<OsString>::new()).unwrap(),
-            CommandLineAction::Launch
+            CommandLineAction::Launch(None)
         );
         assert_eq!(
             parse_command_line([OsString::from("-h")]).unwrap(),
@@ -437,6 +478,36 @@ mod tests {
     }
 
     #[test]
+    fn command_line_accepts_a_file_path() {
+        assert_eq!(
+            parse_command_line([OsString::from("/home/user/notes.md")]).unwrap(),
+            CommandLineAction::Launch(Some(PathBuf::from("/home/user/notes.md")))
+        );
+        // Relative paths are also accepted as-is
+        assert_eq!(
+            parse_command_line([OsString::from("notes.md")]).unwrap(),
+            CommandLineAction::Launch(Some(PathBuf::from("notes.md")))
+        );
+    }
+
+    #[test]
+    fn command_line_rejects_two_file_paths() {
+        assert!(parse_command_line([OsString::from("a.md"), OsString::from("b.md")]).is_err());
+    }
+
+    #[test]
+    fn command_line_rejects_flag_combined_with_file_path() {
+        // flag before file
+        assert!(
+            parse_command_line([OsString::from("--install"), OsString::from("notes.md")]).is_err()
+        );
+        // file before flag
+        assert!(
+            parse_command_line([OsString::from("notes.md"), OsString::from("--install")]).is_err()
+        );
+    }
+
+    #[test]
     fn command_line_rejects_unsupported_or_combined_options() {
         assert!(parse_command_line([OsString::from("--version")]).is_err());
         assert!(
@@ -449,15 +520,15 @@ mod tests {
         let p = Paths::new(PathBuf::from("/h/.local/bin"), Path::new("/h/.local/share"));
         assert_eq!(
             p.executable,
-            Path::new("/h/.local/bin/silk-markdown-editor")
+            Path::new("/h/.local/bin").join(APP_EXECUTABLE)
         );
         assert_eq!(
             p.desktop,
-            Path::new("/h/.local/share/applications/io.github.richbl.Silk.desktop")
+            Path::new("/h/.local/share/applications").join(format!("{APP_ID}.desktop"))
         );
         assert_eq!(
             p.icon,
-            Path::new("/h/.local/share/icons/hicolor/scalable/apps/io.github.richbl.Silk.svg")
+            Path::new("/h/.local/share/icons/hicolor/scalable/apps").join(format!("{APP_ID}.svg"))
         );
         assert_eq!(p.theme_dir, Path::new("/h/.local/share/icons/hicolor"));
     }
@@ -474,29 +545,51 @@ mod tests {
     #[test]
     fn exec_quoting() {
         let q = |s: &str| exec_quote(Path::new(s)).unwrap();
-        assert_eq!(
-            q("/h/.local/bin/silk-markdown-editor"),
-            "/h/.local/bin/silk-markdown-editor"
-        );
-        assert_eq!(
-            q("/h/a b/silk-markdown-editor"),
-            "\"/h/a b/silk-markdown-editor\""
-        );
+
+        let executable = format!("/h/.local/bin/{APP_EXECUTABLE}");
+        assert_eq!(q(&executable), executable);
+
+        let executable = format!("/h/a b/{APP_EXECUTABLE}");
+        assert_eq!(q(&executable), format!("\"{executable}\""));
+
         assert_eq!(q("/h/$x/g"), r#""/h/\\$x/g""#);
         assert_eq!(q("/h/100%/g"), "/h/100%%/g");
         assert!(exec_quote(Path::new("/h/a\nb")).is_err());
     }
 
+    // Return the arguments (e.g. field codes like `%U`) in the template's`Exec= line`
+    fn template_exec_args() -> &'static str {
+        DESKTOP_TEMPLATE
+            .lines()
+            .find_map(|l| l.strip_prefix("Exec="))
+            .and_then(|rest| rest.split_once(' '))
+            .map_or("", |(_, args)| args.trim())
+    }
+
+    // The full `Exec=` line expected after rendering for a given program
+    fn expected_exec_line(quoted_program: &str) -> String {
+        match template_exec_args() {
+            "" => format!("Exec={quoted_program}"),
+            args => format!("Exec={quoted_program} {args}"),
+        }
+    }
+
     #[test]
     fn desktop_exec_line_is_rewritten() {
         let out =
-            render_desktop(DESKTOP_TEMPLATE, Path::new("/x/bin/silk-markdown-editor")).unwrap();
-        assert!(out.contains("\nExec=/x/bin/silk-markdown-editor\n"));
-        assert!(!out.contains("Exec=silk-markdown-editor\n"));
-        assert!(out.contains("Icon=io.github.richbl.Silk"));
+            render_desktop(DESKTOP_TEMPLATE, &Path::new("/x/bin/").join(APP_EXECUTABLE)).unwrap();
+
+        assert!(out.contains(&format!(
+            "\n{}\n",
+            expected_exec_line(&format!("/x/bin/{APP_EXECUTABLE}"))
+        )));
+
+        // The template's bare, relative program name must not survive
+        assert!(!out.contains(&format!("Exec={APP_EXECUTABLE}")));
+
+        assert!(out.contains(&format!("Icon={APP_ID}")));
         assert!(render_desktop("[Desktop Entry]\nName=x\n", Path::new("/x")).is_err());
     }
-
     #[test]
     fn embedded_icon_is_an_svg() {
         assert!(String::from_utf8_lossy(ICON).contains("<svg"));
@@ -508,7 +601,7 @@ mod tests {
 
         let desktop = fs::read_to_string(&paths.desktop).unwrap();
         let exec = exec_quote(&paths.executable).unwrap();
-        assert!(desktop.contains(&format!("Exec={exec}\n")));
+        assert!(desktop.contains(&format!("{}\n", expected_exec_line(&exec))));
     }
 
     fn assert_installed_modes(paths: &Paths) {
@@ -517,7 +610,14 @@ mod tests {
     }
 
     fn assert_no_tmp_files_remain(paths: &Paths) {
-        assert!(!paths.bin_dir.join(".silk-markdown-editor.tmp").exists());
+        assert!(
+            !paths
+                .bin_dir
+                .join(".")
+                .join(APP_EXECUTABLE)
+                .join(".tmp")
+                .exists()
+        );
     }
 
     #[test]

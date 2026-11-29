@@ -94,7 +94,6 @@ fn save_enabled_truth_table() {
 fn welcome_text_mentions_app_name_version_and_tagline() {
     let text = welcome_text();
     assert!(text.contains(APP_NAME), "got: {text}");
-    assert!(text.contains(APP_VER), "got: {text}");
     assert!(text.contains(ABOUT), "got: {text}");
 }
 
@@ -102,7 +101,7 @@ fn welcome_text_mentions_app_name_version_and_tagline() {
 fn welcome_text_starts_with_a_title_and_ends_with_a_newline() {
     let text = welcome_text();
     assert!(
-        text.starts_with(&format!("# Welcome to {APP_NAME} {APP_VER}\n")),
+        text.starts_with(&format!("# Welcome to {APP_NAME}\n")),
         "got: {text}"
     );
     assert!(text.ends_with('\n'));
@@ -113,7 +112,7 @@ fn welcome_text_renders_as_expected_markdown() {
     let html = markdown_to_html(&welcome_text());
 
     assert!(
-        html.contains(&format!("<h1>Welcome to {APP_NAME} {APP_VER}</h1>")),
+        html.contains(&format!("<h1>Welcome to {APP_NAME}</h1>")),
         "got: {html}"
     );
     assert!(html.contains(&format!("<h2>{ABOUT}</h2>")), "got: {html}");

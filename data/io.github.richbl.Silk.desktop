@@ -1,13 +1,11 @@
 [Desktop Entry]
 Type=Application
-
 Name=Silk
-Comment=Silk is a fast and simple Markdown viewer/editor
-
-Exec=silk-markdown-editor
+Comment=A minimal Markdown editor for GNOME
+Exec=silk-markdown-editor %U
 Icon=io.github.richbl.Silk
-
 Terminal=false
 StartupNotify=true
-Categories=Utility;System;
-Keywords=markdown;editor;viewer
+Categories=GNOME;GTK;Utility;TextEditor;
+Keywords=markdown;editor;viewer;
+MimeType=text/markdown;text/x-markdown;

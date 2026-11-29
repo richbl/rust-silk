@@ -2,17 +2,39 @@
 <!-- Created with Inkscape (http://www.inkscape.org/) -->
 
 <svg
-   width="61.462391mm"
-   height="80.914444mm"
-   viewBox="0 0 61.462391 80.914444"
+   width="80.914001mm"
+   height="80.914001mm"
+   viewBox="0 0 80.914002 80.914001"
    version="1.1"
    id="svg1"
    xml:space="preserve"
+   sodipodi:docname="silk.svg"
+   inkscape:version="1.4.4 (dcaf3e7d9e, 2026-05-05)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
    xmlns="http://www.w3.org/2000/svg"
-   xmlns:svg="http://www.w3.org/2000/svg"><defs
+   xmlns:svg="http://www.w3.org/2000/svg"><sodipodi:namedview
+     id="namedview1"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="1.7550203"
+     inkscape:cx="55.554914"
+     inkscape:cy="143.58809"
+     inkscape:window-width="1920"
+     inkscape:window-height="1115"
+     inkscape:window-x="0"
+     inkscape:window-y="0"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg1" /><defs
      id="defs1" /><g
      id="layer1"
-     transform="translate(-202.6195,-116.23808)"><path
+     transform="translate(-192.89369,-116.2383)"><path
        id="path3"
        style="fill:#e66100;fill-opacity:1;stroke-width:0.577771;stroke-linejoin:bevel;stroke-miterlimit:0;paint-order:fill markers stroke"
        d="m 233.33445,116.23808 c -13.13911,-1.5e-4 -24.8264,10.98511 -29.0866,27.33942 9.54206,1.17603 25.34035,-0.41213 53.85666,-8.92917 l -55.43021,19.41328 c -0.0202,0.25746 -0.0384,0.51516 -0.0548,0.77308 8.5741,2.80061 24.38102,2.88654 59.71831,-7.66775 l -58.06622,20.33623 c 8.69518,2.62904 24.51967,2.51792 59.12456,-7.81761 l -55.56354,19.45979 c 10.48058,3.00534 26.35644,0.99143 52.9177,-6.94169 l -46.42042,16.2574 c 5.41481,5.61947 12.10817,8.68059 19.00453,8.69146 16.98129,1e-5 30.74738,-18.11315 30.74747,-40.45696 1.3e-4,-22.34401 -13.76602,-40.45749 -30.74747,-40.45748 z" /></g></svg>

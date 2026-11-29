@@ -257,7 +257,7 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.1.0
+# v0.2.0
 
 view_mode = "both"
 color_scheme = "dark"
@@ -276,13 +276,13 @@ fullscreened = false
 
 While the intent of the project is to remain minimal, here are some ideas about possible additional features:
 
-* [ ] Add **Silk** to the **Open With...** file dialog in Gnome Files
 * [ ] Flatpak packaging
+* [ ] Line numbers
+* [ ] Formatting toolbar
 * [ ] Recent files list
 * [ ] Find and replace
 * [ ] Export to HTML and PDF
 * [ ] Syntax highlighting in the editor
-* [ ] Line numbers
 
 What else should **Silk** do?
 

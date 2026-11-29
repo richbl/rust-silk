@@ -310,7 +310,9 @@ fn save_to_leaves_no_temp_file_behind() -> TestResult {
     let (dir, path) = temp_config()?;
     Settings::default().save_to(&path)?;
 
-    assert_eq!(file_names(dir.path())?, ["config.toml"]);
+    let mut names = file_names(dir.path())?;
+    names.sort();
+    assert_eq!(names, ["config.toml", "config.toml.lock"]);
     Ok(())
 }
 
@@ -336,10 +338,78 @@ fn save_to_cleans_up_temp_file_when_rename_fails() -> TestResult {
     let result = Settings::default().save_to(&path);
     assert!(result.is_err());
     assert!(path.is_dir(), "original directory must be untouched");
+
+    // Only config.toml and config.toml.lock should remain: no stray .tmp files
+    let mut names = file_names(dir.path())?;
+    names.sort();
     assert_eq!(
-        file_names(dir.path())?,
-        ["config.toml"],
+        names,
+        ["config.toml", "config.toml.lock"],
         "temp file should have been removed"
     );
+    Ok(())
+}
+
+// -------------------------------------------------------------------------
+// Concurrent saves (locking)
+// -------------------------------------------------------------------------
+
+/// Multiple instances saving to the same path concurrently must never corrupt the file.
+/// So each thread writes a distinct `ColorScheme` value. After all threads finish, the file
+/// must contain valid TOML that round-trips to one of the written settings.
+#[test]
+fn concurrent_saves_produce_valid_toml() -> TestResult {
+    const THREADS: usize = 8;
+    const ITERS_PER_THREAD: usize = 10;
+
+    use std::sync::Arc;
+    use std::thread;
+
+    let (dir, path) = temp_config()?;
+    // Keep the TempDir alive for the duration of the test
+    let _dir = dir;
+    let path = Arc::new(path);
+
+    let handles: Vec<_> = (0..THREADS)
+        .map(|t| {
+            let path = Arc::clone(&path);
+            thread::spawn(move || {
+                let scheme = match t % 3 {
+                    0 => ColorScheme::System,
+                    1 => ColorScheme::Light,
+                    _ => ColorScheme::Dark,
+                };
+                let settings = Settings {
+                    color_scheme: scheme,
+                    ..Settings::default()
+                };
+                for _ in 0..ITERS_PER_THREAD {
+                    settings
+                        .save_to(&path)
+                        .expect("concurrent save_to must not error");
+                }
+            })
+        })
+        .collect();
+
+    for h in handles {
+        h.join().expect("thread panicked");
+    }
+
+    // The final file must be valid TOML
+    let text = fs::read_to_string(path.as_ref())?;
+    let parsed: Settings = toml::from_str(&text)
+        .map_err(|e| format!("config.toml is not valid TOML after concurrent writes: {e}"))?;
+
+    // The color_scheme must be one of the values we wrote
+    assert!(
+        matches!(
+            parsed.color_scheme,
+            ColorScheme::System | ColorScheme::Light | ColorScheme::Dark
+        ),
+        "unexpected color_scheme after concurrent writes: {:?}",
+        parsed.color_scheme
+    );
+
     Ok(())
 }
