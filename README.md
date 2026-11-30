@@ -200,7 +200,7 @@ The GUI provides graphical controls for file management, a live view of the Mark
 | **New** | Start a new, empty document |
 | **Open** | Open a Markdown file (`.md` or `.markdown`; other files can be shown with the "All Files" filter) |
 | **Save** | Save the document. The drop-arrow beside it offers **Save As…** |
-| **View Options** | Choose the window display layout (`Editor Only`, `Preview Only`, or `Editor and Preview`) and the color scheme (`Light`, `Dark`, or `Follow System`) |
+| **View Options** | Choose the window display layout (`Editor Only`, `Preview Only`, or `Editor and Preview`), the color scheme (`Light`, `Dark`, or `Follow System`), or custom background colors |
 | **Main Menu** | Open **Preferences** or the **About** dialog |
 
 ### Unsaved File Changes

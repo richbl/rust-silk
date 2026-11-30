@@ -92,7 +92,7 @@ impl SimpleComponent for Preferences {
 
                 add = &adw::PreferencesGroup {
                     set_title: "Appearance",
-                    set_description: Some("Silk follows the system light or dark style by default. Custom backgrounds override each pane, and text color adjusts automatically."),
+                    set_description: Some("Silk follows the light, dark, and system (default) styles. Custom backgrounds override each pane, and text color adjusts automatically."),
 
                     #[name = "scheme_row"]
                     add = &adw::ComboRow {
