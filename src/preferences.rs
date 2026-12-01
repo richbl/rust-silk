@@ -23,6 +23,7 @@ pub enum PrefsMsg {
     /// Replace local state with the application's current state
     Sync(Settings),
     SyncScroll(bool),
+    LineNumbering(bool),
     ViewMode(ViewMode),
     Scheme(ColorScheme),
     EditorCustom(bool),
@@ -45,6 +46,7 @@ fn apply(current: &Settings, msg: PrefsMsg, default_color: &str) -> Settings {
     match msg {
         PrefsMsg::Sync(settings) => return settings,
         PrefsMsg::SyncScroll(on) => next.sync_scroll = on,
+        PrefsMsg::LineNumbering(on) => next.line_numbers = on,
         PrefsMsg::ViewMode(mode) => next.view_mode = mode,
         PrefsMsg::Scheme(scheme) => next.color_scheme = scheme,
         PrefsMsg::EditorCustom(on) => next.editor_background.set_enabled(on, default_color),
@@ -84,7 +86,7 @@ impl SimpleComponent for Preferences {
                     #[name = "sync_row"]
                     add = &adw::SwitchRow {
                         set_title: "Synchronized Scrolling",
-                        set_subtitle: "Scroll the editor and preview together.",
+                        set_subtitle: "Scroll the editor and preview together",
                         #[watch]
                         set_active: model.settings.sync_scroll,
                     },
@@ -147,6 +149,17 @@ impl SimpleComponent for Preferences {
                         },
                     },
                 },
+
+                add = &adw::PreferencesGroup {
+                    set_title: "Editor",
+
+                    #[name = "line_numbering_row"]
+                    add = &adw::SwitchRow {
+                        set_title: "Display Line Numbers",
+                        #[watch]
+                        set_active: model.settings.line_numbers,
+                    },
+                },
             },
         }
     }
@@ -184,6 +197,12 @@ impl SimpleComponent for Preferences {
         widgets.sync_row.connect_active_notify(move |row| {
             s.input(PrefsMsg::SyncScroll(row.is_active()));
         });
+        let s = sender.clone();
+        widgets
+            .line_numbering_row
+            .connect_active_notify(move |row| {
+                s.input(PrefsMsg::LineNumbering(row.is_active()));
+            });
         let s = sender;
         widgets.preview_color.connect_rgba_notify(move |b| {
             s.input(PrefsMsg::PreviewColor(b.rgba()));

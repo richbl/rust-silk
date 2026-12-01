@@ -12,6 +12,7 @@ use relm4::adw::prelude::*;
 use relm4::gtk::{self, gio, glib};
 use relm4::prelude::*;
 use scroll::ScrollSync;
+use sourceview5::prelude::*;
 use std::path::Path;
 use webkit6::WebView;
 
@@ -66,7 +67,9 @@ pub enum Msg {
 pub struct App {
     window: adw::ApplicationWindow,
     toasts: adw::ToastOverlay,
-    buffer: gtk::TextBuffer,
+    buffer: sourceview5::Buffer,
+    gutter_style_manager: sourceview5::StyleSchemeManager,
+    gutter_style_dir: std::path::PathBuf,
     web_view: WebView,
     editor_css: gtk::CssProvider,
     editor_vert_adj: gtk::Adjustment,
@@ -101,9 +104,13 @@ fn save_enabled(dirty: bool, has_file: bool) -> bool {
 // The Markdown shown in a fresh editor buffer
 fn welcome_text() -> String {
     format!(
-        "# Welcome to {APP_NAME}\n\n---\n\n## {ABOUT}\n\nStart typing **Markdown** on the left, \
-        and it'll get rendered on the right.\n\n- Open, edit and save files\n\
-        - Choose which panes to show\n- Customize color themes/background colors in *Preferences*\n\n\
+        "# Welcome to {APP_NAME}\n\n---\n\n## {ABOUT}\n\nStart typing Markdown on the left, \
+        and it'll get rendered on the right.\n\n- Create, open, edit and save files\n\
+        - Choose which windows to display in the application\n\
+        - In **Preferences**\n  \
+        - Set synchronized window scrolling\n  \
+        - Choose color schemes and customize background colors\n  \
+        - Show/hide line numbers in the editor\n\n\
         ---\n"
     )
 }
@@ -191,7 +198,7 @@ impl App {
 // Prompt before closing when the document has unsaved changes
 fn connect_close_request(
     root: &adw::ApplicationWindow,
-    buffer: &gtk::TextBuffer,
+    buffer: &sourceview5::Buffer,
     sender: &ComponentSender<App>,
 ) {
     let sender = sender.clone();
@@ -225,10 +232,10 @@ fn connect_close_request(
 }
 
 // Create the text buffer pre-filled with the welcome text, and notify the app when it changes
-fn build_buffer(sender: &ComponentSender<App>) -> gtk::TextBuffer {
+fn build_buffer(sender: &ComponentSender<App>) -> sourceview5::Buffer {
     let welcome = welcome_text();
 
-    let buffer = gtk::TextBuffer::new(None::<&gtk::TextTagTable>);
+    let buffer = sourceview5::Buffer::new(None::<&gtk::TextTagTable>);
     buffer.set_text(&welcome);
     buffer.set_modified(false);
 
@@ -268,6 +275,25 @@ fn load_initial_file(file: gio::File, sender: ComponentSender<App>) {
             Err(e) => sender.input(Msg::Toast(format!("Could not open file: {}", e.message()))),
         }
     });
+}
+
+// Create gutter style based on (required) cached XML styles file
+fn setup_gutter_style_manager() -> (sourceview5::StyleSchemeManager, std::path::PathBuf) {
+    let gutter_style_dir = glib::user_cache_dir().join(APP_ID).join("gtksourceview");
+
+    if let Err(error) = std::fs::create_dir_all(&gutter_style_dir) {
+        eprintln!("Silk: could not create GTKSourceView style directory: {error}");
+    }
+
+    let gutter_style_manager = sourceview5::StyleSchemeManager::default();
+
+    if let Some(path) = gutter_style_dir.to_str() {
+        gutter_style_manager.append_search_path(path);
+    } else {
+        eprintln!("Silk: invalid GTKSourceView style directory");
+    }
+
+    (gutter_style_manager, gutter_style_dir)
 }
 
 #[relm4::component(pub)]
@@ -377,8 +403,10 @@ impl SimpleComponent for App {
                             #[watch]
                             set_visible: model.settings.view_mode.shows_editor(),
 
-                            gtk::TextView {
+                            sourceview5::View {
                                 set_buffer: Some(&model.buffer),
+                                #[watch]
+                                set_show_line_numbers: model.settings.line_numbers,
                                 set_monospace: true,
                                 set_wrap_mode: gtk::WrapMode::WordChar,
                                 set_top_margin: 16,
@@ -415,6 +443,8 @@ impl SimpleComponent for App {
         let buffer = build_buffer(&sender);
         connect_style_changes(&sender);
 
+        let (gutter_style_manager, gutter_style_dir) = setup_gutter_style_manager();
+
         let web_view = preview::build_preview(&sender);
         let editor_css = appearance::build_editor_css();
         let toasts = adw::ToastOverlay::new();
@@ -429,6 +459,8 @@ impl SimpleComponent for App {
             toasts: toasts.clone(),
             buffer: buffer.clone(),
             web_view: web_view.clone(),
+            gutter_style_manager,
+            gutter_style_dir,
             editor_css,
             editor_vert_adj,
             sync: ScrollSync::default(),

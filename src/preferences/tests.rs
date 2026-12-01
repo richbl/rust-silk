@@ -275,6 +275,7 @@ fn apply_sync_replaces_all_settings() {
         editor_background: PaneBackground::on("#abcdef"),
         preview_background: PaneBackground::on("#fedcba"),
         sync_scroll: true,
+        line_numbers: true,
         window: WindowSettings {
             width: 900,
             height: 700,

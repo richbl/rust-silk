@@ -54,15 +54,17 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * The rendered Markdown preview window updates as you type
 * **Flexible Window Layout**
   * Show the editor and preview windows side by side, or show just one of them
-* **Synchronized Scrolling**
-  * Optionally, keep the editor and preview windows synchronized while you scroll through a file
 * **Rich Markdown**
   * Based on [CommonMark](https://commonmark.org/),  which includes tables, strike-throughs, task lists and footnotes
+* **Synchronized Scrolling**
+  * Optionally, keep the editor and preview windows synchronized while you scroll through a file
+* **Line Numbering**
+  * Optionally, display line numbers in the editor window
 * **Light, Dark or System Color Themes**
   * Quickly toggle through light/dark theme options or follow your system's color theme
 * **Custom Backgrounds**
   * Set custom color backgrounds for both the editor and preview windows
-* **Remembers Your Configuration**
+* **Silk Remembers Your Configuration**
   * Window size, maximized and fullscreen state, and application preferences persist between sessions
 * **Safe, Sandboxed Preview Window**
   * Scripts, remote stylesheets, frames and network access are blocked inside the preview window in compliance with [Content-Security-Policy (CSP)](https://en.wikipedia.org/wiki/Content_Security_Policy) standards
@@ -217,6 +219,8 @@ A `•` before the file name in the title bar means the document has unsaved cha
   * `Light`, `Dark`, or `Follow System`
 * **Editor Background** and **Preview Background**
   * Switch to a custom background color for each display window
+* **Line Numbering**
+  * A toggle option to hide/display line numbers in the editor window
 
 ### Keyboard Shortcuts
 
@@ -244,6 +248,7 @@ which is normally `~/.config/silk/config.toml`. **Silk** creates this configurat
 | `view_mode` | `"both"` (default), `"editor-only"`, `"preview-only"` | Which panes are visible |
 | `color_scheme` | `"system"` (default), `"light"`, `"dark"` | Overall light or dark style based on the desktop environment |
 | `sync_scroll` | `true` or `false` | Keep the editor and preview scrolled together |
+| `line_numbers` | `true` or `false` | Display line numbers in the editor |
 | `editor_background` | a color string | Custom editor background color |
 | `preview_background` | a color string | Custom preview background color |
 | `[window]` `width`, `height` | integers (pixels) | Window size. Defaults to 1200 × 800 |
@@ -257,19 +262,20 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.2.0
+# v0.4.0
 
 view_mode = "both"
 color_scheme = "light"
 sync_scroll = true
+line_numbers = true
 
 [editor_background]
-enabled = false
-color = "rgb(51,209,122)"
+enabled = true
+color = "rgb(133,180,147)"
 
 [preview_background]
 enabled = true
-color = "rgb(246,211,45)"
+color = "rgb(177,146,120)"
 
 [window]
 width = 1200
@@ -283,7 +289,6 @@ fullscreened = false
 While the intent of the project is to remain minimal, here are some ideas about possible additional features:
 
 * [ ] Flatpak packaging
-* [ ] Line numbers
 * [ ] Formatting toolbar
 * [ ] Recent files list
 * [ ] Find and replace

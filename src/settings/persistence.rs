@@ -33,6 +33,7 @@ pub struct Settings {
     pub view_mode: ViewMode,
     pub color_scheme: ColorScheme,
     pub sync_scroll: bool,
+    pub line_numbers: bool,
     pub editor_background: PaneBackground,
     pub preview_background: PaneBackground,
     pub window: WindowSettings,
@@ -43,9 +44,10 @@ impl Default for Settings {
         Self {
             view_mode: ViewMode::default(),
             color_scheme: ColorScheme::default(),
+            sync_scroll: true,
+            line_numbers: false,
             editor_background: PaneBackground::default(),
             preview_background: PaneBackground::default(),
-            sync_scroll: true,
             window: WindowSettings::default(),
         }
     }

@@ -32,6 +32,7 @@ fn default_values() {
     let s = Settings::default();
     assert_eq!(s.view_mode, ViewMode::Both);
     assert_eq!(s.color_scheme, ColorScheme::System);
+    assert!(!s.line_numbers);
     assert_eq!(s.editor_background, PaneBackground::default());
     assert_eq!(s.preview_background, PaneBackground::default());
     assert_eq!(s.window, WindowSettings::default());
@@ -54,6 +55,7 @@ fn toml_round_trip_fully_populated() -> TestResult {
         editor_background: PaneBackground::on("rgb(10,20,30)"),
         preview_background: PaneBackground::on("#abcdef"),
         sync_scroll: true,
+        line_numbers: false,
         window: WindowSettings {
             width: 1024,
             height: 768,
@@ -80,6 +82,14 @@ fn partial_toml_fills_missing_fields() -> TestResult {
     assert_eq!(parsed.color_scheme, ColorScheme::Dark);
     assert_eq!(parsed.view_mode, ViewMode::default());
     assert_eq!(parsed.window, WindowSettings::default());
+    Ok(())
+}
+
+#[test]
+fn missing_line_numbers_falls_back_to_the_default() -> TestResult {
+    let parsed: Settings = toml::from_str("sync_scroll = false")?;
+    assert_eq!(parsed.line_numbers, Settings::default().line_numbers);
+    assert!(!parsed.sync_scroll);
     Ok(())
 }
 
@@ -154,6 +164,7 @@ fn to_config_text_is_valid_toml_that_round_trips() -> TestResult {
         editor_background: PaneBackground::on("#123456"),
         preview_background: PaneBackground::default(),
         sync_scroll: true,
+        line_numbers: true,
         window: WindowSettings {
             width: 800,
             height: 600,
@@ -277,6 +288,7 @@ fn save_then_load_round_trips() -> TestResult {
         editor_background: PaneBackground::on("rgb(1,2,3)"),
         preview_background: PaneBackground::on("#fedcba"),
         sync_scroll: true,
+        line_numbers: false,
         window: WindowSettings {
             width: 1111,
             height: 777,
