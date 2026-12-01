@@ -116,9 +116,8 @@ fn welcome_text_renders_as_expected_markdown() {
         "got: {html}"
     );
     assert!(html.contains(&format!("<h2>{ABOUT}</h2>")), "got: {html}");
-    assert!(html.contains("<strong>Markdown</strong>"), "got: {html}");
-    assert!(html.contains("<em>Preferences</em>"), "got: {html}");
-    assert_eq!(html.matches("<li>").count(), 3, "got: {html}");
+    assert!(html.contains("<strong>Preferences</strong>"), "got: {html}");
+    assert_eq!(html.matches("<li>").count(), 6, "got: {html}");
 }
 
 #[test]

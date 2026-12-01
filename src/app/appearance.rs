@@ -1,14 +1,15 @@
 //! Appearance: settings changes, editor CSS and color scheme
 
-use relm4::adw;
-use relm4::gtk::{self, gdk};
-use relm4::prelude::*;
-
 use super::{App, Msg};
 use crate::preferences::PrefsMsg;
 use crate::settings::{
     Settings, default_custom_color, parse_color, readable_foreground, scheme_palette,
 };
+use relm4::adw;
+use relm4::gtk::{self, gdk};
+use relm4::prelude::*;
+use sourceview5::prelude::*;
+use std::fs;
 
 // Which side effects a settings change requires
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -34,27 +35,121 @@ impl Effects {
     }
 }
 
+// Resolve the editor foreground and background colors
+fn editor_palette(background: Option<&str>, dark: bool) -> (String, String) {
+    if let Some((bg, rgba)) = background.and_then(|c| parse_color(c).map(|rgba| (c, rgba))) {
+        (bg.to_owned(), readable_foreground(&rgba).to_string())
+    } else {
+        let (bg, fg) = scheme_palette(dark);
+        (bg.to_owned(), fg.to_owned())
+    }
+}
+
 // The editor style-sheet: a custom background wins (with a readable foreground), otherwise set
 // the palette for the resolved light/dark style
 fn editor_css_text(background: Option<&str>, dark: bool) -> String {
-    let (bg, fg) = match background.and_then(|c| parse_color(c).map(|rgba| (c, rgba))) {
-        Some((bg, rgba)) => (bg, readable_foreground(&rgba)),
-        None => scheme_palette(dark),
-    };
+    let (bg, fg) = editor_palette(background, dark);
 
     format!(
-        "textview.silk-editor, textview.silk-editor text {{ background-color: {bg}; color: {fg}; }}"
+        "textview.silk-editor, textview.silk-editor text \
+         {{ background-color: {bg}; color: {fg}; }}"
+    )
+}
+
+// Shift an RGBA color toward white or black
+fn adjust_color(color: &gdk::RGBA, amount: f32) -> gdk::RGBA {
+    let target = if amount >= 0.0 { 1.0 } else { 0.0 };
+    let factor = amount.abs();
+
+    gdk::RGBA::new(
+        color.red() * (1.0 - factor) + target * factor,
+        color.green() * (1.0 - factor) + target * factor,
+        color.blue() * (1.0 - factor) + target * factor,
+        1.0,
+    )
+}
+
+// Convert an RGBA color to an XML-compatible hexadecimal color
+fn color_to_hex(color: &gdk::RGBA) -> String {
+    let [r, g, b] = [color.red(), color.green(), color.blue()].map(|channel| {
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let byte = (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
+        byte
+    });
+
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+// Resolve a readable foreground as a hexadecimal color
+fn readable_hex(background: &gdk::RGBA) -> String {
+    let foreground = readable_foreground(background);
+
+    parse_color(foreground).map_or_else(|| "#000000".to_owned(), |color| color_to_hex(&color))
+}
+
+// Generate the GTKSourceView style scheme XML
+fn gutter_scheme_xml(
+    editor_background: &gdk::RGBA,
+    editor_foreground: &gdk::RGBA,
+    dark: bool,
+) -> String {
+    let gutter_background = adjust_color(editor_background, if dark { 0.06 } else { -0.04 });
+
+    let current_background = adjust_color(&gutter_background, if dark { 0.12 } else { -0.10 });
+
+    let border = adjust_color(&gutter_background, if dark { 0.20 } else { -0.16 });
+
+    let editor_background = color_to_hex(editor_background);
+    let editor_foreground = color_to_hex(editor_foreground);
+
+    let gutter_background_hex = color_to_hex(&gutter_background);
+    let gutter_foreground_hex = readable_hex(&gutter_background);
+
+    let current_background_hex = color_to_hex(&current_background);
+    let current_foreground_hex = readable_hex(&current_background);
+
+    let border_hex = color_to_hex(&border);
+
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<style-scheme
+    id="silk-gutter"
+    name="Silk Gutter"
+    version="1.0"
+    parent-scheme="classic">
+
+    <style
+        name="text"
+        foreground="{editor_foreground}"
+        background="{editor_background}"/>
+
+    <style
+        name="line-numbers"
+        foreground="{gutter_foreground_hex}"
+        background="{gutter_background_hex}"/>
+
+    <style
+        name="current-line-number"
+        foreground="{current_foreground_hex}"
+        background="{current_background_hex}"
+        bold="true"/>
+
+    <style
+        name="line-numbers-border"
+        background="{border_hex}"/>
+
+</style-scheme>"#
     )
 }
 
 impl App {
     // Apply the editor CSS: custom background if set, otherwise the resolved scheme palette
     pub(super) fn apply_editor_css(&self) {
-        let css = editor_css_text(
-            self.settings.editor_background.active_color(),
-            adw::StyleManager::default().is_dark(),
-        );
+        let dark = adw::StyleManager::default().is_dark();
+        let css = editor_css_text(self.settings.editor_background.active_color(), dark);
+
         self.editor_css.load_from_string(&css);
+        self.apply_gutter_style(dark);
     }
 
     // Handle settings change event or update window size/state depending on the application
@@ -82,6 +177,39 @@ impl App {
         if !from_prefs {
             self.preferences.emit(PrefsMsg::Sync(self.settings.clone()));
         }
+    }
+
+    // Apply the dynamically generated GTKSourceView gutter style
+    fn apply_gutter_style(&self, dark: bool) {
+        let (editor_bg, editor_foreground) =
+            editor_palette(self.settings.editor_background.active_color(), dark);
+
+        let Some(editor_bg) = parse_color(&editor_bg) else {
+            eprintln!("Silk: could not parse editor background for gutter styling");
+            return;
+        };
+
+        let Some(editor_foreground) = parse_color(&editor_foreground) else {
+            eprintln!("Silk: could not parse editor foreground for gutter styling");
+            return;
+        };
+
+        let xml = gutter_scheme_xml(&editor_bg, &editor_foreground, dark);
+        let path = self.gutter_style_dir.join("silk-gutter.xml");
+
+        if let Err(e) = fs::write(&path, xml) {
+            eprintln!("Silk: could not write GTKSourceView style scheme: {e}");
+            return;
+        }
+
+        self.gutter_style_manager.force_rescan();
+
+        let Some(scheme) = self.gutter_style_manager.scheme("silk-gutter") else {
+            eprintln!("Silk: could not load GTKSourceView gutter style scheme");
+            return;
+        };
+
+        self.buffer.set_style_scheme(Some(&scheme));
     }
 
     // Handle the settings-related messages (view mode, color scheme, preferences dialog)
