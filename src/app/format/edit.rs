@@ -136,41 +136,86 @@ fn toggle_empty_inline(chars: &[char], position: usize, marker: &[char]) -> Edit
 
 // Remove inline markers outside or inside the selection, if present
 fn unwrap_inline(chars: &[char], start: usize, end: usize, marker: &[char]) -> Option<Edit> {
+    unwrap_outside_inline(chars, start, end, marker)
+        .or_else(|| unwrap_inside_inline(chars, start, end, marker))
+}
+
+fn unwrap_outside_inline(
+    chars: &[char],
+    start: usize,
+    end: usize,
+    marker: &[char],
+) -> Option<Edit> {
+    let n = marker.len();
+    let p = start.checked_sub(n)?;
+
+    if !at(chars, p, marker) || !at(chars, end, marker) {
+        return None;
+    }
+    if !outside_markers_are_unambiguous(chars, p, end, n, marker) {
+        return None;
+    }
+
+    Some(Edit {
+        start: p,
+        end: end + n,
+        replacement: collect(&chars[start..end]),
+        selection: (p, end - n),
+    })
+}
+
+fn unwrap_inside_inline(chars: &[char], start: usize, end: usize, marker: &[char]) -> Option<Edit> {
     let n = marker.len();
 
-    if let Some(p) = start.checked_sub(n)
-        && at(chars, p, marker)
-        && at(chars, end, marker)
-        && !(n == 1
-            && (p
-                .checked_sub(1)
-                .is_some_and(|i| chars.get(i) == Some(&marker[0]))
-                || chars.get(end + n) == Some(&marker[0])))
-    {
-        return Some(Edit {
-            start: p,
-            end: end + n,
-            replacement: collect(&chars[start..end]),
-            selection: (p, end - n),
-        });
+    if end - start < 2 * n {
+        return None;
+    }
+    if !at(chars, start, marker) || !at(chars, end - n, marker) {
+        return None;
+    }
+    if !inside_markers_are_unambiguous(chars, start, end, n, marker) {
+        return None;
     }
 
-    if end - start >= 2 * n
-        && at(chars, start, marker)
-        && at(chars, end - n, marker)
-        && !(n == 1
-            && (chars.get(start + n) == Some(&marker[0])
-                || chars.get(end - n - 1) == Some(&marker[0])))
-    {
-        return Some(Edit {
-            start,
-            end,
-            replacement: collect(&chars[start + n..end - n]),
-            selection: (start, end - 2 * n),
-        });
-    }
+    Some(Edit {
+        start,
+        end,
+        replacement: collect(&chars[start + n..end - n]),
+        selection: (start, end - 2 * n),
+    })
+}
 
-    None
+fn outside_markers_are_unambiguous(
+    chars: &[char],
+    marker_start: usize,
+    end: usize,
+    n: usize,
+    marker: &[char],
+) -> bool {
+    n != 1
+        || (!has_marker_before(chars, marker_start, marker)
+            && !has_marker_after(chars, end + n, marker))
+}
+
+fn inside_markers_are_unambiguous(
+    chars: &[char],
+    start: usize,
+    end: usize,
+    n: usize,
+    marker: &[char],
+) -> bool {
+    n != 1
+        || (!has_marker_after(chars, start + n, marker)
+            && !has_marker_before(chars, end - n, marker))
+}
+
+fn has_marker_before(chars: &[char], pos: usize, marker: &[char]) -> bool {
+    pos.checked_sub(1)
+        .is_some_and(|i| chars.get(i) == Some(&marker[0]))
+}
+
+fn has_marker_after(chars: &[char], pos: usize, marker: &[char]) -> bool {
+    chars.get(pos) == Some(&marker[0])
 }
 
 // Split a line into its indent length and any list marker (kind, marker length in characters)
