@@ -69,15 +69,37 @@ fn adjust_color(color: &gdk::RGBA, amount: f32) -> gdk::RGBA {
     )
 }
 
+// Blend a color `from` toward `to` (0.0 = `from`, 1.0 = `to`)
+fn mix_color(from: &gdk::RGBA, to: &gdk::RGBA, amount: f32) -> gdk::RGBA {
+    let mix = |a: f32, b: f32| a * (1.0 - amount) + b * amount;
+
+    gdk::RGBA::new(
+        mix(from.red(), to.red()),
+        mix(from.green(), to.green()),
+        mix(from.blue(), to.blue()),
+        1.0,
+    )
+}
+
+// Convert a 0.0..=1.0 color channel to a byte
+fn channel_byte(channel: f32) -> u8 {
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let byte = (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
+    byte
+}
+
 // Convert an RGBA color to an XML-compatible hexadecimal color
 fn color_to_hex(color: &gdk::RGBA) -> String {
-    let [r, g, b] = [color.red(), color.green(), color.blue()].map(|channel| {
-        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-        let byte = (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
-        byte
-    });
+    let [r, g, b] = [color.red(), color.green(), color.blue()].map(channel_byte);
 
     format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+// Convert an RGBA color to a CSS `rgba()` value with the given opacity
+fn color_to_css_rgba(color: &gdk::RGBA, opacity: f32) -> String {
+    let [r, g, b] = [color.red(), color.green(), color.blue()].map(channel_byte);
+
+    format!("rgba({r}, {g}, {b}, {opacity})")
 }
 
 // Resolve a readable foreground as a hexadecimal color
@@ -87,17 +109,80 @@ fn readable_hex(background: &gdk::RGBA) -> String {
     parse_color(foreground).map_or_else(|| "#000000".to_owned(), |color| color_to_hex(&color))
 }
 
+// The gutter's and formatting toolbar's shades for an editor background:
+// (background, current-line background, border)
+fn gutter_shades(editor_background: &gdk::RGBA, dark: bool) -> (gdk::RGBA, gdk::RGBA, gdk::RGBA) {
+    let background = adjust_color(editor_background, if dark { 0.06 } else { -0.04 });
+    let current = adjust_color(&background, if dark { 0.12 } else { -0.10 });
+    let border = adjust_color(&background, if dark { 0.20 } else { -0.16 });
+
+    (background, current, border)
+}
+
+// The formatting toolbar style-sheet: the gutter's shade of the editor background, with a top
+// border, a readable foreground, and flat buttons whose hover/active fills follow that foreground
+fn format_bar_css_text(background: Option<&str>, dark: bool) -> String {
+    let (editor_background, _) = editor_palette(background, dark);
+    let Some(editor_background) = parse_color(&editor_background) else {
+        return String::new();
+    };
+
+    let (bar, _, border) = gutter_shades(&editor_background, dark);
+    let foreground = parse_color(readable_foreground(&bar)).unwrap_or(gdk::RGBA::BLACK);
+
+    let bar = color_to_hex(&bar);
+    let border = color_to_hex(&border);
+    let color = color_to_hex(&foreground);
+    let hover = color_to_css_rgba(&foreground, 0.10);
+    let active = color_to_css_rgba(&foreground, 0.18);
+    let separator = color_to_css_rgba(&foreground, 0.20);
+
+    format!(
+        ".silk-format-bar {{ background-color: {bar}; border-top: 1px solid {border}; }}\n\
+         .silk-format-bar button {{ color: {color}; }}\n\
+         .silk-format-bar button:hover {{ background-color: {hover}; }}\n\
+         .silk-format-bar button:active {{ background-color: {active}; }}\n\
+         .silk-format-bar separator {{ background-color: {separator}; }}"
+    )
+}
+
+// How far the selection color moves from the editor background toward the text color
+const SELECTION_MIX: f32 = 0.35;
+const SELECTION_UNFOCUSED_MIX: f32 = 0.20;
+
+// Resolve the foreground and background colors for focused and unfocused selections
+fn selection_palette(
+    editor_background: &gdk::RGBA,
+    editor_foreground: &gdk::RGBA,
+) -> (String, String, String, String) {
+    let selection_background = mix_color(editor_background, editor_foreground, SELECTION_MIX);
+    let selection_unfocused = mix_color(
+        editor_background,
+        editor_foreground,
+        SELECTION_UNFOCUSED_MIX,
+    );
+
+    (
+        readable_hex(&selection_background),
+        color_to_hex(&selection_background),
+        readable_hex(&selection_unfocused),
+        color_to_hex(&selection_unfocused),
+    )
+}
+
 // Generate the GTKSourceView style scheme XML
 fn gutter_scheme_xml(
     editor_background: &gdk::RGBA,
     editor_foreground: &gdk::RGBA,
     dark: bool,
 ) -> String {
-    let gutter_background = adjust_color(editor_background, if dark { 0.06 } else { -0.04 });
-
-    let current_background = adjust_color(&gutter_background, if dark { 0.12 } else { -0.10 });
-
-    let border = adjust_color(&gutter_background, if dark { 0.20 } else { -0.16 });
+    let (gutter_background, current_background, border) = gutter_shades(editor_background, dark);
+    let (
+        selection_foreground,
+        selection_background,
+        selection_unfocused_foreground,
+        selection_unfocused_background,
+    ) = selection_palette(editor_background, editor_foreground);
 
     let editor_background = color_to_hex(editor_background);
     let editor_foreground = color_to_hex(editor_foreground);
@@ -124,6 +209,16 @@ fn gutter_scheme_xml(
         background="{editor_background}"/>
 
     <style
+        name="selection"
+        foreground="{selection_foreground}"
+        background="{selection_background}"/>
+
+    <style
+        name="selection-unfocused"
+        foreground="{selection_unfocused_foreground}"
+        background="{selection_unfocused_background}"/>
+
+    <style
         name="line-numbers"
         foreground="{gutter_foreground_hex}"
         background="{gutter_background_hex}"/>
@@ -146,7 +241,12 @@ impl App {
     // Apply the editor CSS: custom background if set, otherwise the resolved scheme palette
     pub(super) fn apply_editor_css(&self) {
         let dark = adw::StyleManager::default().is_dark();
-        let css = editor_css_text(self.settings.editor_background.active_color(), dark);
+        let background = self.settings.editor_background.active_color();
+        let css = format!(
+            "{}\n{}",
+            editor_css_text(background, dark),
+            format_bar_css_text(background, dark)
+        );
 
         self.editor_css.load_from_string(&css);
         self.apply_gutter_style(dark);
@@ -464,5 +564,83 @@ mod tests {
         assert_eq!(css.matches('{').count(), 1, "got: {css}");
         assert_eq!(css.matches('}').count(), 1, "got: {css}");
         assert!(css.trim_end().ends_with('}'), "got: {css}");
+    }
+
+    // ---------------------------------------------------------------------
+    // Selection colors
+    // ---------------------------------------------------------------------
+
+    fn gray(level: f32) -> gdk::RGBA {
+        gdk::RGBA::new(level, level, level, 1.0)
+    }
+
+    #[test]
+    fn mix_color_interpolates_between_its_endpoints() {
+        let (black, white) = (gray(0.0), gray(1.0));
+
+        assert_eq!(mix_color(&black, &white, 0.0), black);
+        assert_eq!(mix_color(&black, &white, 1.0), white);
+        assert_eq!(color_to_hex(&mix_color(&black, &white, 0.5)), "#808080");
+    }
+
+    #[test]
+    fn gutter_scheme_defines_selection_styles_that_differ_from_the_background() {
+        for (background, foreground, dark) in
+            [(gray(1.0), gray(0.0), false), (gray(0.1), gray(1.0), true)]
+        {
+            let xml = gutter_scheme_xml(&background, &foreground, dark);
+            let selection = color_to_hex(&mix_color(&background, &foreground, SELECTION_MIX));
+
+            assert!(xml.contains(r#"name="selection""#));
+            assert!(xml.contains(r#"name="selection-unfocused""#));
+            assert!(xml.contains(&selection));
+            assert_ne!(selection, color_to_hex(&background));
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Formatting toolbar colors
+    // ---------------------------------------------------------------------
+
+    #[test]
+    fn format_bar_css_uses_the_gutter_shade_of_a_custom_background() {
+        let background = parse_color("#808080").expect("valid test color");
+        let (shade, _, border) = gutter_shades(&background, false);
+        let css = format_bar_css_text(Some("#808080"), false);
+
+        assert!(css.contains(".silk-format-bar {"), "got: {css}");
+        assert!(css.contains(&color_to_hex(&shade)), "got: {css}");
+        assert!(css.contains(&color_to_hex(&border)), "got: {css}");
+        assert_ne!(color_to_hex(&shade), color_to_hex(&background));
+    }
+
+    #[test]
+    fn format_bar_css_follows_the_scheme_palette_without_a_custom_background() {
+        let light = format_bar_css_text(None, false);
+        let dark = format_bar_css_text(None, true);
+
+        assert!(light.contains(".silk-format-bar"));
+        assert!(dark.contains(".silk-format-bar"));
+        assert_ne!(light, dark);
+    }
+
+    #[test]
+    fn format_bar_css_has_balanced_braces() {
+        let css = format_bar_css_text(Some("#123456"), true);
+
+        assert_eq!(
+            css.matches('{').count(),
+            css.matches('}').count(),
+            "got: {css}"
+        );
+        assert_eq!(css.matches('{').count(), 5, "got: {css}");
+    }
+
+    #[test]
+    fn css_rgba_converts_channels_to_bytes() {
+        assert_eq!(
+            color_to_css_rgba(&gdk::RGBA::new(1.0, 0.0, 0.5, 1.0), 0.25),
+            "rgba(255, 0, 128, 0.25)"
+        );
     }
 }

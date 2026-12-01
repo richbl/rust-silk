@@ -60,6 +60,8 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * Optionally, keep the editor and preview windows synchronized while you scroll through a file
 * **Line Numbering**
   * Optionally, display line numbers in the editor window
+* **Formatting Toolbar**
+  * Optionally, show a toolbar below the editor window for quick Markdown formatting options
 * **Light, Dark or System Color Themes**
   * Quickly toggle through light/dark theme options or follow your system's color theme
 * **Custom Backgrounds**
@@ -87,7 +89,7 @@ The diagram below shows how this Elm-style architecture is used in **Silk**:
 
 ```mermaid
 flowchart LR
-    A[Editor<br/>GtkTextView] -- text changed --> B[App.update]
+    A[Editor<br/>GTKSourceView] -- text changed --> B[App.update]
     B -- Markdown --> C[pulldown-cmark]
     C -- HTML --> D[Preview<br/>WebKitGTK]
     E[Preferences<br/>dialog] <-- settings --> B
@@ -221,6 +223,8 @@ A `•` before the file name in the title bar means the document has unsaved cha
   * Switch to a custom background color for each display window
 * **Line Numbering**
   * A toggle option to hide/display line numbers in the editor window
+* **Formatting Toolbar**
+  * A toggle option to hide/display the formatting toolbar below the editor (off by default)
 
 ### Keyboard Shortcuts
 
@@ -231,6 +235,8 @@ A `•` before the file name in the title bar means the document has unsaved cha
 | `Ctrl`+`S` | Save |
 | `Ctrl`+`Shift`+`S` | Save As |
 | `Ctrl`+`,` | **Preferences** dialog |
+| `Ctrl`+`B` / `Ctrl`+`I` | Bold / italic the editor selection |
+| `Ctrl`+`K` | Turn the editor selection into a link |
 | `Ctrl`+`W` or `Ctrl`+`Q` | Close the application |
 
 ## Configuration
@@ -249,6 +255,7 @@ which is normally `~/.config/silk/config.toml`. **Silk** creates this configurat
 | `color_scheme` | `"system"` (default), `"light"`, `"dark"` | Overall light or dark style based on the desktop environment |
 | `sync_scroll` | `true` or `false` | Keep the editor and preview scrolled together |
 | `line_numbers` | `true` or `false` | Display line numbers in the editor |
+| `format_toolbar` | `true` or `false` | Show the Markdown formatting toolbar in the editor |
 | `editor_background` | a color string | Custom editor background color |
 | `preview_background` | a color string | Custom preview background color |
 | `[window]` `width`, `height` | integers (pixels) | Window size. Defaults to 1200 × 800 |
@@ -262,12 +269,13 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.4.0
+# v0.5.0
 
 view_mode = "both"
 color_scheme = "light"
 sync_scroll = true
 line_numbers = true
+format_toolbar = true
 
 [editor_background]
 enabled = true
@@ -289,11 +297,9 @@ fullscreened = false
 While the intent of the project is to remain minimal, here are some ideas about possible additional features:
 
 * [ ] Flatpak packaging
-* [ ] Formatting toolbar
 * [ ] Recent files list
 * [ ] Find and replace
 * [ ] Export to HTML and PDF
-* [ ] Syntax highlighting in the editor
 
 What else should **Silk** do?
 

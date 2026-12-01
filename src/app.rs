@@ -3,10 +3,12 @@
 mod actions;
 mod appearance;
 mod file;
+mod format;
 mod preview;
 mod scroll;
 mod view_menu;
 
+use format::FormatKind;
 use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::gtk::{self, gio, glib};
@@ -61,6 +63,7 @@ pub enum Msg {
     ShowPreferences,
     ShowAbout,
     Toast(String),
+    Format(FormatKind),
 }
 
 /// The main window of the application
@@ -110,7 +113,8 @@ fn welcome_text() -> String {
         - In **Preferences**\n  \
         - Set synchronized window scrolling\n  \
         - Choose color schemes and customize background colors\n  \
-        - Show/hide line numbers in the editor\n\n\
+        - Show/hide line numbers in the editor\n  \
+        - Show/hide the formatting toolbar in the editor\n\n\
         ---\n"
     )
 }
@@ -192,6 +196,14 @@ impl App {
             Msg::Toast(message) => self.toasts.add_toast(adw::Toast::new(&message)),
             _ => unreachable!("UI handler called with unexpected message"),
         }
+    }
+}
+
+// Add standard application icons to the GTK icon theme
+fn register_app_icons() {
+    if let Some(display) = gtk::gdk::Display::default() {
+        let path = format!("/{}/icons", APP_ID.replace('.', "/"));
+        gtk::IconTheme::for_display(&display).add_resource_path(&path);
     }
 }
 
@@ -395,25 +407,37 @@ impl SimpleComponent for App {
 
                         set_end_child: Some(&web_view),
 
+                        // The editor pane: its own `ToolbarView` so the optional formatting
+                        // toolbar sits in the editor only (never in the preview)
                         #[wrap(Some)]
-                        set_start_child = &gtk::ScrolledWindow {
-                            set_vadjustment: Some(&model.editor_vert_adj),
+                        set_start_child = &adw::ToolbarView {
                             set_hexpand: true,
                             set_vexpand: true,
+                            set_bottom_bar_style: adw::ToolbarStyle::Flat,
                             #[watch]
                             set_visible: model.settings.view_mode.shows_editor(),
+                            #[watch]
+                            set_reveal_bottom_bars: model.settings.format_toolbar,
+                            add_bottom_bar: &format_bar,
 
-                            sourceview5::View {
-                                set_buffer: Some(&model.buffer),
-                                #[watch]
-                                set_show_line_numbers: model.settings.line_numbers,
-                                set_monospace: true,
-                                set_wrap_mode: gtk::WrapMode::WordChar,
-                                set_top_margin: 16,
-                                set_bottom_margin: 16,
-                                set_left_margin: 16,
-                                set_right_margin: 16,
-                                add_css_class: "silk-editor",
+                            #[wrap(Some)]
+                            set_content = &gtk::ScrolledWindow {
+                                set_vadjustment: Some(&model.editor_vert_adj),
+                                set_hexpand: true,
+                                set_vexpand: true,
+
+                                sourceview5::View {
+                                    set_buffer: Some(&model.buffer),
+                                    #[watch]
+                                    set_show_line_numbers: model.settings.line_numbers,
+                                    set_monospace: true,
+                                    set_wrap_mode: gtk::WrapMode::WordChar,
+                                    set_top_margin: 16,
+                                    set_bottom_margin: 16,
+                                    set_left_margin: 16,
+                                    set_right_margin: 16,
+                                    add_css_class: "silk-editor",
+                                },
                             },
                         },
                     },
@@ -429,6 +453,7 @@ impl SimpleComponent for App {
             .set_visible(model.settings.view_mode.shows_preview());
         model.controls.sync(&model.settings);
         model.sync_save_action();
+        model.sync_format_actions();
     }
 
     fn init(
@@ -450,6 +475,7 @@ impl SimpleComponent for App {
         let toasts = adw::ToastOverlay::new();
         let (view_popover, controls) = build_view_popover(&sender, &settings);
         let editor_vert_adj = scroll::build_editor_adjustment(&sender);
+        let format_bar = format::build_format_toolbar();
         let preferences = Preferences::builder()
             .launch(settings.clone())
             .forward(sender.input_sender(), Msg::SettingsChanged);
@@ -472,10 +498,7 @@ impl SimpleComponent for App {
             preview_ready: false,
         };
 
-        if let Some(display) = gtk::gdk::Display::default() {
-            let path = format!("/{}/icons", APP_ID.replace('.', "/"));
-            gtk::IconTheme::for_display(&display).add_resource_path(&path);
-        }
+        register_app_icons();
 
         let widgets = view_output!();
 
@@ -491,6 +514,7 @@ impl SimpleComponent for App {
         connect_close_request(&root, &buffer, &sender);
         register_window_actions(&root, &sender);
         model.sync_save_action();
+        model.sync_format_actions();
 
         if let Some(file) = init {
             load_initial_file(file, sender);
@@ -542,6 +566,8 @@ impl SimpleComponent for App {
             msg @ (Msg::ShowPreferences | Msg::ShowAbout | Msg::Toast(_)) => {
                 self.update_ui(msg);
             }
+
+            Msg::Format(kind) => self.update_format(kind),
         }
     }
 }

@@ -90,6 +90,21 @@ fn apply_view_mode_changes_only_view_mode() {
 }
 
 #[test]
+fn apply_format_toolbar_changes_only_format_toolbar() {
+    let current = Settings::default();
+    let next = apply(&current, PrefsMsg::FormatToolbar(true), DEFAULT);
+
+    assert!(next.format_toolbar);
+    assert_eq!(
+        next,
+        Settings {
+            format_toolbar: true,
+            ..current
+        }
+    );
+}
+
+#[test]
 fn apply_scheme_changes_only_color_scheme() {
     let current = Settings::default();
     let next = apply(&current, PrefsMsg::Scheme(ColorScheme::Dark), DEFAULT);
@@ -276,6 +291,7 @@ fn apply_sync_replaces_all_settings() {
         preview_background: PaneBackground::on("#fedcba"),
         sync_scroll: true,
         line_numbers: true,
+        format_toolbar: false,
         window: WindowSettings {
             width: 900,
             height: 700,
