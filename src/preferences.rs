@@ -24,6 +24,7 @@ pub enum PrefsMsg {
     Sync(Settings),
     SyncScroll(bool),
     LineNumbering(bool),
+    FormatToolbar(bool),
     ViewMode(ViewMode),
     Scheme(ColorScheme),
     EditorCustom(bool),
@@ -47,6 +48,7 @@ fn apply(current: &Settings, msg: PrefsMsg, default_color: &str) -> Settings {
         PrefsMsg::Sync(settings) => return settings,
         PrefsMsg::SyncScroll(on) => next.sync_scroll = on,
         PrefsMsg::LineNumbering(on) => next.line_numbers = on,
+        PrefsMsg::FormatToolbar(on) => next.format_toolbar = on,
         PrefsMsg::ViewMode(mode) => next.view_mode = mode,
         PrefsMsg::Scheme(scheme) => next.color_scheme = scheme,
         PrefsMsg::EditorCustom(on) => next.editor_background.set_enabled(on, default_color),
@@ -159,6 +161,13 @@ impl SimpleComponent for Preferences {
                         #[watch]
                         set_active: model.settings.line_numbers,
                     },
+
+                    #[name = "format_toolbar_row"]
+                    add = &adw::SwitchRow {
+                        set_title: "Show Formatting Toolbar",
+                        #[watch]
+                        set_active: model.settings.format_toolbar,
+                    },
                 },
             },
         }
@@ -202,6 +211,12 @@ impl SimpleComponent for Preferences {
             .line_numbering_row
             .connect_active_notify(move |row| {
                 s.input(PrefsMsg::LineNumbering(row.is_active()));
+            });
+        let s = sender.clone();
+        widgets
+            .format_toolbar_row
+            .connect_active_notify(move |row| {
+                s.input(PrefsMsg::FormatToolbar(row.is_active()));
             });
         let s = sender;
         widgets.preview_color.connect_rgba_notify(move |b| {

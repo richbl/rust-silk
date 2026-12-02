@@ -5,6 +5,7 @@ use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::prelude::*;
 
+use super::format::FormatKind;
 use super::{Action, App, Msg};
 
 // The action types used by the `menu!` macro in `mod.rs` must be visible to the parent module
@@ -15,6 +16,11 @@ relm4::new_stateless_action!(pub(super) SaveAction, WinActions, "save");
 relm4::new_stateless_action!(pub(super) SaveAsAction, WinActions, "save-as");
 relm4::new_stateless_action!(pub(super) PreferencesAction, WinActions, "preferences");
 relm4::new_stateless_action!(pub(super) AboutAction, WinActions, "about");
+relm4::new_stateless_action!(pub(super) FormatBoldAction, WinActions, "format-bold");
+relm4::new_stateless_action!(pub(super) FormatItalicAction, WinActions, "format-italic");
+relm4::new_stateless_action!(pub(super) FormatBulletsAction, WinActions, "format-bullets");
+relm4::new_stateless_action!(pub(super) FormatNumberedAction, WinActions, "format-numbered");
+relm4::new_stateless_action!(pub(super) FormatLinkAction, WinActions, "format-link");
 
 // Register window actions and keyboard shortcuts
 pub(super) fn register_window_actions(
@@ -38,6 +44,11 @@ pub(super) fn register_window_actions(
     action!(SaveAsAction, Msg::SaveAs(None));
     action!(PreferencesAction, Msg::ShowPreferences);
     action!(AboutAction, Msg::ShowAbout);
+    action!(FormatBoldAction, Msg::Format(FormatKind::Bold));
+    action!(FormatItalicAction, Msg::Format(FormatKind::Italic));
+    action!(FormatBulletsAction, Msg::Format(FormatKind::Bullets));
+    action!(FormatNumberedAction, Msg::Format(FormatKind::Numbered));
+    action!(FormatLinkAction, Msg::Format(FormatKind::Link));
     actions.register_for_widget(root);
 
     let app = relm4::main_application();
@@ -46,5 +57,8 @@ pub(super) fn register_window_actions(
     app.set_accelerators_for_action::<SaveAction>(&["<Primary>s"]);
     app.set_accelerators_for_action::<SaveAsAction>(&["<Primary><Shift>s"]);
     app.set_accelerators_for_action::<PreferencesAction>(&["<Primary>comma"]);
+    app.set_accelerators_for_action::<FormatBoldAction>(&["<Primary>b"]);
+    app.set_accelerators_for_action::<FormatItalicAction>(&["<Primary>i"]);
+    app.set_accelerators_for_action::<FormatLinkAction>(&["<Primary>k"]);
     app.set_accels_for_action("window.close", &["<Primary>w", "<Primary>q"]);
 }

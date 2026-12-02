@@ -33,6 +33,7 @@ fn default_values() {
     assert_eq!(s.view_mode, ViewMode::Both);
     assert_eq!(s.color_scheme, ColorScheme::System);
     assert!(!s.line_numbers);
+    assert!(!s.format_toolbar);
     assert_eq!(s.editor_background, PaneBackground::default());
     assert_eq!(s.preview_background, PaneBackground::default());
     assert_eq!(s.window, WindowSettings::default());
@@ -56,6 +57,7 @@ fn toml_round_trip_fully_populated() -> TestResult {
         preview_background: PaneBackground::on("#abcdef"),
         sync_scroll: true,
         line_numbers: false,
+        format_toolbar: false,
         window: WindowSettings {
             width: 1024,
             height: 768,
@@ -82,6 +84,25 @@ fn partial_toml_fills_missing_fields() -> TestResult {
     assert_eq!(parsed.color_scheme, ColorScheme::Dark);
     assert_eq!(parsed.view_mode, ViewMode::default());
     assert_eq!(parsed.window, WindowSettings::default());
+    Ok(())
+}
+
+#[test]
+fn missing_format_toolbar_falls_back_to_off() -> TestResult {
+    let parsed: Settings = toml::from_str("line_numbers = true")?;
+    assert!(!parsed.format_toolbar);
+    assert!(parsed.line_numbers);
+    Ok(())
+}
+
+#[test]
+fn format_toolbar_round_trips() -> TestResult {
+    let original = Settings {
+        format_toolbar: true,
+        ..Settings::default()
+    };
+    let parsed: Settings = toml::from_str(&toml::to_string_pretty(&original)?)?;
+    assert!(parsed.format_toolbar);
     Ok(())
 }
 
@@ -165,6 +186,7 @@ fn to_config_text_is_valid_toml_that_round_trips() -> TestResult {
         preview_background: PaneBackground::default(),
         sync_scroll: true,
         line_numbers: true,
+        format_toolbar: false,
         window: WindowSettings {
             width: 800,
             height: 600,
@@ -289,6 +311,7 @@ fn save_then_load_round_trips() -> TestResult {
         preview_background: PaneBackground::on("#fedcba"),
         sync_scroll: true,
         line_numbers: false,
+        format_toolbar: false,
         window: WindowSettings {
             width: 1111,
             height: 777,
