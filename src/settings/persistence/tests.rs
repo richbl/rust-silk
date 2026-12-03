@@ -29,14 +29,21 @@ fn file_names(dir: &Path) -> io::Result<Vec<OsString>> {
 
 #[test]
 fn default_values() {
-    let s = Settings::default();
-    assert_eq!(s.view_mode, ViewMode::Both);
-    assert_eq!(s.color_scheme, ColorScheme::System);
-    assert!(!s.line_numbers);
-    assert!(!s.format_toolbar);
-    assert_eq!(s.editor_background, PaneBackground::default());
-    assert_eq!(s.preview_background, PaneBackground::default());
-    assert_eq!(s.window, WindowSettings::default());
+    assert_eq!(
+        Settings::default(),
+        Settings {
+            view_mode: ViewMode::Both,
+            color_scheme: ColorScheme::System,
+            sync_scroll: true,
+            line_numbers: false,
+            format_toolbar: false,
+            indent_spaces: true,
+            indent_width: 4,
+            editor_background: PaneBackground::default(),
+            preview_background: PaneBackground::default(),
+            window: WindowSettings::default(),
+        }
+    );
 }
 
 #[test]
@@ -58,6 +65,8 @@ fn toml_round_trip_fully_populated() -> TestResult {
         sync_scroll: true,
         line_numbers: false,
         format_toolbar: false,
+        indent_spaces: false,
+        indent_width: 8,
         window: WindowSettings {
             width: 1024,
             height: 768,
@@ -92,6 +101,38 @@ fn missing_format_toolbar_falls_back_to_off() -> TestResult {
     let parsed: Settings = toml::from_str("line_numbers = true")?;
     assert!(!parsed.format_toolbar);
     assert!(parsed.line_numbers);
+    Ok(())
+}
+
+#[test]
+fn missing_indent_settings_fall_back_to_spaces_and_four() -> TestResult {
+    let parsed: Settings = toml::from_str("line_numbers = true")?;
+    assert!(parsed.indent_spaces);
+    assert_eq!(parsed.indent_width, 4);
+    Ok(())
+}
+
+#[test]
+fn indent_settings_round_trip() -> TestResult {
+    let original = Settings {
+        indent_spaces: false,
+        indent_width: 2,
+        ..Settings::default()
+    };
+    let parsed: Settings = toml::from_str(&toml::to_string_pretty(&original)?)?;
+    assert!(!parsed.indent_spaces);
+    assert_eq!(parsed.indent_width, 2);
+    Ok(())
+}
+
+#[test]
+fn load_from_replaces_an_unsupported_indent_width() -> TestResult {
+    let (_dir, path) = temp_config()?;
+    fs::write(&path, "indent_width = 3\nindent_spaces = false\n")?;
+
+    let settings = Settings::load_from(&path);
+    assert_eq!(settings.indent_width, 4);
+    assert!(!settings.indent_spaces);
     Ok(())
 }
 
@@ -187,6 +228,8 @@ fn to_config_text_is_valid_toml_that_round_trips() -> TestResult {
         sync_scroll: true,
         line_numbers: true,
         format_toolbar: false,
+        indent_spaces: true,
+        indent_width: 4,
         window: WindowSettings {
             width: 800,
             height: 600,
@@ -312,6 +355,8 @@ fn save_then_load_round_trips() -> TestResult {
         sync_scroll: true,
         line_numbers: false,
         format_toolbar: false,
+        indent_spaces: true,
+        indent_width: 4,
         window: WindowSettings {
             width: 1111,
             height: 777,

@@ -1,6 +1,6 @@
 //! Build script for the project
 
-/// Build the image resource (SVG) so the application can reference the image internally
+/// Build the application `GResource` bundle (app image and bundled toolbar icons)
 fn main() {
     glib_build_tools::compile_resources(&["data"], "data/silk.gresource.xml", "silk.gresource");
 }

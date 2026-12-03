@@ -262,3 +262,202 @@ fn link_placeholder_selection_is_correct_after_multibyte_text() {
     assert_eq!(out, "voilà [été](url)");
     assert_eq!(picked(&out, s), "url");
 }
+
+// -------------------------------------------------------------------------
+// Strikethrough / inline code
+// -------------------------------------------------------------------------
+
+#[test]
+fn strikethrough_wraps_and_unwraps() {
+    let text = "old price";
+    let (out, s) = run(FormatKind::Strikethrough, text, sel(text, "old"));
+    assert_eq!(out, "~~old~~ price");
+    assert_eq!(picked(&out, s), "old");
+
+    let (back, _) = run(FormatKind::Strikethrough, &out, s);
+    assert_eq!(back, text);
+}
+
+#[test]
+fn strikethrough_without_selection_inserts_a_pair() {
+    let (out, s) = run(FormatKind::Strikethrough, "ab", (1, 1));
+    assert_eq!(out, "a~~~~b");
+    assert_eq!(s, (3, 3));
+}
+
+#[test]
+fn code_wraps_with_backticks_and_round_trips() {
+    let text = "run cargo build now";
+    let (out, s) = run(FormatKind::Code, text, sel(text, "cargo build"));
+    assert_eq!(out, "run `cargo build` now");
+    assert_eq!(picked(&out, s), "cargo build");
+
+    let (back, _) = run(FormatKind::Code, &out, s);
+    assert_eq!(back, text);
+}
+
+#[test]
+fn code_does_not_mistake_a_double_backtick_span_for_a_single_one() {
+    let text = "``x``";
+    let (out, _) = run(FormatKind::Code, text, sel(text, "x"));
+    assert_eq!(out, "```x```");
+}
+
+// -------------------------------------------------------------------------
+// Task lists
+// -------------------------------------------------------------------------
+
+#[test]
+fn tasks_add_unchecked_checkboxes_and_skip_blank_lines() {
+    let text = "a\n\nb";
+    let (out, _) = run(FormatKind::Tasks, text, (0, text.chars().count()));
+    assert_eq!(out, "- [ ] a\n\n- [ ] b");
+}
+
+#[test]
+fn tasks_toggle_off_whether_checked_or_not() {
+    let (out, _) = run(FormatKind::Tasks, "- [ ] a\n- [x] b", (0, 15));
+    assert_eq!(out, "a\nb");
+}
+
+#[test]
+fn tasks_keep_the_state_of_existing_tasks_in_a_mixed_selection() {
+    let (out, _) = run(FormatKind::Tasks, "- [x] done\ntodo", (0, 15));
+    assert_eq!(out, "- [x] done\n- [ ] todo");
+}
+
+#[test]
+fn tasks_convert_from_bullets_and_numbers() {
+    let (out, _) = run(FormatKind::Tasks, "- a\n- b", (0, 7));
+    assert_eq!(out, "- [ ] a\n- [ ] b");
+    let (out, _) = run(FormatKind::Tasks, "1. a", (0, 4));
+    assert_eq!(out, "- [ ] a");
+}
+
+#[test]
+fn bullets_turn_tasks_back_into_plain_bullets() {
+    let (out, _) = run(FormatKind::Bullets, "- [ ] a\n- [x] b", (0, 15));
+    assert_eq!(out, "- a\n- b");
+}
+
+#[test]
+fn tasks_on_a_blank_line_start_an_item_with_the_cursor_after_it() {
+    let (out, s) = run(FormatKind::Tasks, "", (0, 0));
+    assert_eq!(out, "- [ ] ");
+    assert_eq!(s, (6, 6));
+}
+
+// -------------------------------------------------------------------------
+// Block quotes
+// -------------------------------------------------------------------------
+
+#[test]
+fn quote_prefixes_the_cursor_line_and_keeps_the_cursor_in_place() {
+    let (out, s) = run(FormatKind::Quote, "one\ntwo", (6, 6));
+    assert_eq!(out, "one\n> two");
+    assert_eq!(s, (8, 8));
+}
+
+#[test]
+fn quote_toggles_off() {
+    let (out, _) = run(FormatKind::Quote, "> a\n> b", (0, 7));
+    assert_eq!(out, "a\nb");
+}
+
+#[test]
+fn quote_keeps_a_multi_paragraph_selection_as_one_quote() {
+    let text = "a\n\nb";
+    let (out, _) = run(FormatKind::Quote, text, (0, text.chars().count()));
+    assert_eq!(out, "> a\n>\n> b");
+
+    let (back, _) = run(FormatKind::Quote, &out, (0, out.chars().count()));
+    assert_eq!(back, text);
+}
+
+#[test]
+fn quote_only_quotes_lines_that_are_not_already_quoted() {
+    let (out, _) = run(FormatKind::Quote, "> a\nb", (0, 5));
+    assert_eq!(out, "> a\n> b");
+}
+
+#[test]
+fn quote_wraps_list_items_and_preserves_indentation() {
+    let (out, _) = run(FormatKind::Quote, "  - item", (4, 4));
+    assert_eq!(out, "  > - item");
+}
+
+#[test]
+fn quote_on_a_blank_line_starts_a_quote() {
+    let (out, s) = run(FormatKind::Quote, "", (0, 0));
+    assert_eq!(out, "> ");
+    assert_eq!(s, (2, 2));
+}
+
+#[test]
+fn quote_handles_markers_without_a_trailing_space() {
+    let (out, _) = run(FormatKind::Quote, ">tight", (0, 0));
+    assert_eq!(out, "tight");
+}
+
+// -------------------------------------------------------------------------
+// Headings
+// -------------------------------------------------------------------------
+
+#[test]
+fn heading_cycles_through_three_levels_and_back_to_plain() {
+    let mut text = "Title".to_owned();
+    let mut seen = Vec::new();
+
+    for _ in 0..4 {
+        let (out, _) = run(FormatKind::Heading, &text, (2, 2));
+        seen.push(out.clone());
+        text = out;
+    }
+
+    assert_eq!(seen, ["# Title", "## Title", "### Title", "Title"]);
+}
+
+#[test]
+fn heading_keeps_the_cursor_on_the_same_text() {
+    let (out, s) = run(FormatKind::Heading, "Title", (2, 2));
+    assert_eq!(out, "# Title");
+    assert_eq!(s, (4, 4)); // Still after "Ti"
+
+    let (out, s) = run(FormatKind::Heading, &out, s);
+    assert_eq!(out, "## Title");
+    assert_eq!(s, (5, 5));
+}
+
+#[test]
+fn heading_only_changes_the_first_selected_line() {
+    let text = "one\ntwo";
+    let (out, s) = run(FormatKind::Heading, text, (0, text.chars().count()));
+    assert_eq!(out, "# one\ntwo");
+    assert_eq!(picked(&out, s), "# one");
+}
+
+#[test]
+fn heading_deeper_than_three_returns_to_plain() {
+    let (out, _) = run(FormatKind::Heading, "#### Deep", (0, 0));
+    assert_eq!(out, "Deep");
+}
+
+#[test]
+fn heading_ignores_hashes_that_are_not_headings() {
+    let (out, _) = run(FormatKind::Heading, "#hashtag", (0, 0));
+    assert_eq!(out, "# #hashtag");
+}
+
+#[test]
+fn heading_on_a_blank_line_starts_a_heading() {
+    let (out, s) = run(FormatKind::Heading, "", (0, 0));
+    assert_eq!(out, "# ");
+    assert_eq!(s, (2, 2));
+}
+
+#[test]
+fn heading_works_on_multibyte_text() {
+    let (out, s) = run(FormatKind::Heading, "intro\nété", (8, 8));
+    assert_eq!(out, "intro\n# été");
+    assert_eq!(s, (10, 10));
+}

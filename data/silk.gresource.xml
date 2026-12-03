@@ -2,5 +2,15 @@
 <gresources>
   <gresource prefix="/io/github/richbl/Silk">
     <file alias="icons/scalable/apps/io.github.richbl.Silk.svg">silk.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-text-bold-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-text-italic-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-text-strikethrough-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-code-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-headings-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-quotation-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-view-list-bullet-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-view-list-ordered-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-checkbox-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-insert-link-symbolic.svg</file>
   </gresource>
 </gresources>

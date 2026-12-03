@@ -432,6 +432,12 @@ impl SimpleComponent for App {
                                     set_show_line_numbers: model.settings.line_numbers,
                                     set_monospace: true,
                                     set_wrap_mode: gtk::WrapMode::WordChar,
+                                    set_auto_indent: true,
+                                    set_indent_on_tab: true,
+                                    #[watch]
+                                    set_insert_spaces_instead_of_tabs: model.settings.indent_spaces,
+                                    #[watch]
+                                    set_tab_width: model.settings.indent_width,
                                     set_top_margin: 16,
                                     set_bottom_margin: 16,
                                     set_left_margin: 16,
@@ -475,6 +481,7 @@ impl SimpleComponent for App {
         let toasts = adw::ToastOverlay::new();
         let (view_popover, controls) = build_view_popover(&sender, &settings);
         let editor_vert_adj = scroll::build_editor_adjustment(&sender);
+        format::register_icons();
         let format_bar = format::build_format_toolbar();
         let preferences = Preferences::builder()
             .launch(settings.clone())

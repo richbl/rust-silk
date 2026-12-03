@@ -12,7 +12,69 @@ use relm4::adw::prelude::*;
 use relm4::gtk::{self, gdk};
 use relm4::prelude::*;
 
-use crate::settings::{ColorScheme, Settings, ViewMode, default_custom_color, parse_color};
+use crate::settings::{
+    ColorScheme, INDENT_WIDTH_LABELS, Settings, ViewMode, default_custom_color,
+    indent_width_from_index, indent_width_index, parse_color, sanitize_indent_width,
+};
+
+macro_rules! connect_preferences_handlers {
+    ($widgets:expr, $sender:expr) => {{
+        let s = $sender.clone();
+        $widgets.layout_row.connect_selected_notify(move |row| {
+            s.input(PrefsMsg::ViewMode(ViewMode::from_index(row.selected())));
+        });
+        let s = $sender.clone();
+        $widgets.scheme_row.connect_selected_notify(move |row| {
+            s.input(PrefsMsg::Scheme(ColorScheme::from_index(row.selected())));
+        });
+        let s = $sender.clone();
+        $widgets.editor_row.connect_active_notify(move |row| {
+            s.input(PrefsMsg::EditorCustom(row.is_active()));
+        });
+        let s = $sender.clone();
+        $widgets.editor_color.connect_rgba_notify(move |button| {
+            s.input(PrefsMsg::EditorColor(button.rgba()));
+        });
+        let s = $sender.clone();
+        $widgets.preview_row.connect_active_notify(move |row| {
+            s.input(PrefsMsg::PreviewCustom(row.is_active()));
+        });
+        let s = $sender.clone();
+        $widgets.sync_row.connect_active_notify(move |row| {
+            s.input(PrefsMsg::SyncScroll(row.is_active()));
+        });
+        let s = $sender.clone();
+        $widgets
+            .line_numbering_row
+            .connect_active_notify(move |row| {
+                s.input(PrefsMsg::LineNumbering(row.is_active()));
+            });
+        let s = $sender.clone();
+        $widgets
+            .format_toolbar_row
+            .connect_active_notify(move |row| {
+                s.input(PrefsMsg::FormatToolbar(row.is_active()));
+            });
+        let s = $sender.clone();
+        $widgets
+            .indent_spaces_row
+            .connect_active_notify(move |row| {
+                s.input(PrefsMsg::IndentSpaces(row.is_active()));
+            });
+        let s = $sender.clone();
+        $widgets
+            .indent_width_row
+            .connect_selected_notify(move |row| {
+                s.input(PrefsMsg::IndentWidth(indent_width_from_index(
+                    row.selected(),
+                )));
+            });
+        let s = $sender.clone();
+        $widgets.preview_color.connect_rgba_notify(move |button| {
+            s.input(PrefsMsg::PreviewColor(button.rgba()));
+        });
+    }};
+}
 
 pub struct Preferences {
     settings: Settings,
@@ -25,6 +87,8 @@ pub enum PrefsMsg {
     SyncScroll(bool),
     LineNumbering(bool),
     FormatToolbar(bool),
+    IndentSpaces(bool),
+    IndentWidth(u32),
     ViewMode(ViewMode),
     Scheme(ColorScheme),
     EditorCustom(bool),
@@ -49,6 +113,8 @@ fn apply(current: &Settings, msg: PrefsMsg, default_color: &str) -> Settings {
         PrefsMsg::SyncScroll(on) => next.sync_scroll = on,
         PrefsMsg::LineNumbering(on) => next.line_numbers = on,
         PrefsMsg::FormatToolbar(on) => next.format_toolbar = on,
+        PrefsMsg::IndentSpaces(on) => next.indent_spaces = on,
+        PrefsMsg::IndentWidth(width) => next.indent_width = sanitize_indent_width(width),
         PrefsMsg::ViewMode(mode) => next.view_mode = mode,
         PrefsMsg::Scheme(scheme) => next.color_scheme = scheme,
         PrefsMsg::EditorCustom(on) => next.editor_background.set_enabled(on, default_color),
@@ -168,6 +234,23 @@ impl SimpleComponent for Preferences {
                         #[watch]
                         set_active: model.settings.format_toolbar,
                     },
+
+                    #[name = "indent_spaces_row"]
+                    add = &adw::SwitchRow {
+                        set_title: "Insert Spaces Instead of Tabs",
+                        set_subtitle: "Recommended for nested Markdown lists",
+                        #[watch]
+                        set_active: model.settings.indent_spaces,
+                    },
+
+                    #[name = "indent_width_row"]
+                    add = &adw::ComboRow {
+                        set_title: "Indent Width",
+                        set_subtitle: "Used by Tab and Shift+Tab, and as the width of a tab character",
+                        set_model: Some(&gtk::StringList::new(&INDENT_WIDTH_LABELS)),
+                        #[watch]
+                        set_selected: indent_width_index(model.settings.indent_width),
+                    },
                 },
             },
         }
@@ -181,47 +264,8 @@ impl SimpleComponent for Preferences {
         let model = Preferences { settings };
         let widgets = view_output!();
 
-        // Connect handlers only now that the initial state has been applied
-        let s = sender.clone();
-        widgets.layout_row.connect_selected_notify(move |row| {
-            s.input(PrefsMsg::ViewMode(ViewMode::from_index(row.selected())));
-        });
-        let s = sender.clone();
-        widgets.scheme_row.connect_selected_notify(move |row| {
-            s.input(PrefsMsg::Scheme(ColorScheme::from_index(row.selected())));
-        });
-        let s = sender.clone();
-        widgets.editor_row.connect_active_notify(move |row| {
-            s.input(PrefsMsg::EditorCustom(row.is_active()));
-        });
-        let s = sender.clone();
-        widgets.editor_color.connect_rgba_notify(move |b| {
-            s.input(PrefsMsg::EditorColor(b.rgba()));
-        });
-        let s = sender.clone();
-        widgets.preview_row.connect_active_notify(move |row| {
-            s.input(PrefsMsg::PreviewCustom(row.is_active()));
-        });
-        let s = sender.clone();
-        widgets.sync_row.connect_active_notify(move |row| {
-            s.input(PrefsMsg::SyncScroll(row.is_active()));
-        });
-        let s = sender.clone();
-        widgets
-            .line_numbering_row
-            .connect_active_notify(move |row| {
-                s.input(PrefsMsg::LineNumbering(row.is_active()));
-            });
-        let s = sender.clone();
-        widgets
-            .format_toolbar_row
-            .connect_active_notify(move |row| {
-                s.input(PrefsMsg::FormatToolbar(row.is_active()));
-            });
-        let s = sender;
-        widgets.preview_color.connect_rgba_notify(move |b| {
-            s.input(PrefsMsg::PreviewColor(b.rgba()));
-        });
+        // Connect handlers after the initial state has been set
+        connect_preferences_handlers!(widgets, sender);
 
         ComponentParts { model, widgets }
     }
