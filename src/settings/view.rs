@@ -87,97 +87,37 @@ impl ColorScheme {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/// Indent widths (in spaces) offered in **Preferences**
+pub const INDENT_WIDTHS: [u32; 3] = [2, 4, 8];
 
-    // ---------------------------------------------------------------------
-    // ViewMode
-    // ---------------------------------------------------------------------
+/// Labels for `INDENT_WIDTHS`
+pub const INDENT_WIDTH_LABELS: [&str; 3] = ["2 Spaces", "4 Spaces", "8 Spaces"];
 
-    #[test]
-    fn view_mode_default_is_both() {
-        assert_eq!(ViewMode::default(), ViewMode::Both);
-    }
+/// The default indent width
+pub const DEFAULT_INDENT_WIDTH: u32 = 4;
 
-    #[test]
-    fn view_mode_parallel_arrays_are_consistent() {
-        assert_eq!(ViewMode::ALL.len(), ViewMode::LABELS.len());
-        for (i, mode) in ViewMode::ALL.iter().enumerate() {
-            assert_eq!(mode.index() as usize, i, "{mode:?} index mismatch");
-        }
-    }
-
-    #[test]
-    fn view_mode_index_round_trip() {
-        for mode in ViewMode::ALL {
-            assert_eq!(ViewMode::from_index(mode.index()), mode);
-        }
-    }
-
-    #[test]
-    fn view_mode_from_out_of_range_index_falls_back_to_default() {
-        for bad in [3, 4, 100, u32::MAX] {
-            assert_eq!(ViewMode::from_index(bad), ViewMode::default());
-        }
-    }
-
-    #[test]
-    fn view_mode_visibility_truth_table() {
-        // (mode, shows_editor, shows_preview)
-        let cases = [
-            (ViewMode::EditorOnly, true, false),
-            (ViewMode::PreviewOnly, false, true),
-            (ViewMode::Both, true, true),
-        ];
-        for (mode, editor, preview) in cases {
-            assert_eq!(mode.shows_editor(), editor, "{mode:?} editor");
-            assert_eq!(mode.shows_preview(), preview, "{mode:?} preview");
-        }
-    }
-
-    #[test]
-    fn view_mode_every_variant_shows_something() {
-        for mode in ViewMode::ALL {
-            assert!(mode.shows_editor() || mode.shows_preview(), "{mode:?}");
-        }
-    }
-
-    // ---------------------------------------------------------------------
-    // ColorScheme
-    // ---------------------------------------------------------------------
-
-    #[test]
-    fn color_scheme_default_is_system() {
-        assert_eq!(ColorScheme::default(), ColorScheme::System);
-    }
-
-    #[test]
-    fn color_scheme_parallel_arrays_are_consistent() {
-        assert_eq!(ColorScheme::ALL.len(), ColorScheme::LABELS.len());
-        for (i, scheme) in ColorScheme::ALL.iter().enumerate() {
-            assert_eq!(scheme.index() as usize, i, "{scheme:?} index mismatch");
-        }
-    }
-
-    #[test]
-    fn color_scheme_index_round_trip() {
-        for scheme in ColorScheme::ALL {
-            assert_eq!(ColorScheme::from_index(scheme.index()), scheme);
-        }
-    }
-
-    #[test]
-    fn color_scheme_from_out_of_range_index_falls_back_to_default() {
-        for bad in [3, 4, 100, u32::MAX] {
-            assert_eq!(ColorScheme::from_index(bad), ColorScheme::default());
-        }
-    }
-
-    #[test]
-    fn color_scheme_maps_to_adw() {
-        assert_eq!(ColorScheme::System.to_adw(), adw::ColorScheme::Default);
-        assert_eq!(ColorScheme::Light.to_adw(), adw::ColorScheme::ForceLight);
-        assert_eq!(ColorScheme::Dark.to_adw(), adw::ColorScheme::ForceDark);
+/// Replace an unsupported indent width (e.g. from a hand-edited config) with the default
+pub fn sanitize_indent_width(width: u32) -> u32 {
+    if INDENT_WIDTHS.contains(&width) {
+        width
+    } else {
+        DEFAULT_INDENT_WIDTH
     }
 }
+
+/// Position of an indent width in `INDENT_WIDTHS`, for selecting it in a combo row
+pub fn indent_width_index(width: u32) -> u32 {
+    choice_index(&INDENT_WIDTHS, &sanitize_indent_width(width))
+}
+
+/// The indent width at a combo row position (the default if the position is out of range)
+pub fn indent_width_from_index(index: u32) -> u32 {
+    usize::try_from(index)
+        .ok()
+        .and_then(|index| INDENT_WIDTHS.get(index))
+        .copied()
+        .unwrap_or(DEFAULT_INDENT_WIDTH)
+}
+
+#[cfg(test)]
+mod tests;

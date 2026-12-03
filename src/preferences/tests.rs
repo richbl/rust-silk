@@ -105,6 +105,43 @@ fn apply_format_toolbar_changes_only_format_toolbar() {
 }
 
 #[test]
+fn apply_indent_spaces_changes_only_indent_spaces() {
+    let current = Settings::default();
+    let next = apply(&current, PrefsMsg::IndentSpaces(false), DEFAULT);
+
+    assert!(!next.indent_spaces);
+    assert_eq!(
+        next,
+        Settings {
+            indent_spaces: false,
+            ..current
+        }
+    );
+}
+
+#[test]
+fn apply_indent_width_changes_only_indent_width() {
+    let current = Settings::default();
+    let next = apply(&current, PrefsMsg::IndentWidth(8), DEFAULT);
+
+    assert_eq!(next.indent_width, 8);
+    assert_eq!(
+        next,
+        Settings {
+            indent_width: 8,
+            ..current
+        }
+    );
+}
+
+#[test]
+fn apply_indent_width_rejects_unsupported_values() {
+    let next = apply(&Settings::default(), PrefsMsg::IndentWidth(3), DEFAULT);
+
+    assert_eq!(next.indent_width, 4);
+}
+
+#[test]
 fn apply_scheme_changes_only_color_scheme() {
     let current = Settings::default();
     let next = apply(&current, PrefsMsg::Scheme(ColorScheme::Dark), DEFAULT);
@@ -292,6 +329,8 @@ fn apply_sync_replaces_all_settings() {
         sync_scroll: true,
         line_numbers: true,
         format_toolbar: false,
+        indent_spaces: true,
+        indent_width: 4,
         window: WindowSettings {
             width: 900,
             height: 700,

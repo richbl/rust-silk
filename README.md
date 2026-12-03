@@ -26,7 +26,7 @@ I originally had planned to call this project **My Own Minimal Markdown Editor**
 
 ### Motivation
 
-Many Markdown editors are either bare text boxes with no preview or heavyweight tools with far more features than a quick note or README needs. **Silk** aims for the space in between: a configurable focused editor with a live preview, sensible defaults, and nothing in the way.
+Many Markdown editors are either bare text boxes with no preview or heavyweight tools with far more features than a quick document revision needs. **Silk** aims for the space in between: a configurable focused editor with a live preview, sensible defaults, and nothing in the way. Smooth!
 
 It's also a practical exercise in building a modern, idiomatic [GTK4](https://docs.gtk.org/gtk4/)/[Libadwaita](https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1-latest/) application using the [Relm4](https://relm4.org/) GUI framework in Rust.
 
@@ -62,6 +62,8 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * Optionally, display line numbers in the editor window
 * **Formatting Toolbar**
   * Optionally, show a toolbar below the editor window for quick Markdown formatting options
+* **Indentation**
+  * Choose between spaces (the default) and tabs, and set the indent width (2, 4 or 8) used by `Tab` and `Shift`+`Tab` for nesting lists
 * **Light, Dark or System Color Themes**
   * Quickly toggle through light/dark theme options or follow your system's color theme
 * **Custom Backgrounds**
@@ -79,7 +81,7 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
 
 ### Under the Covers
 
-**Silk** is a [Relm4](https://relm4.org/) application, which follows an Elm-style communications architecture:
+**Silk** is a [Relm4](https://relm4.org/) application, which follows the [Elm-style (TEA) architecture](https://guide.elm-lang.org/architecture/):
 
 ``` text
 The UI sends messages, a single `update` function changes the application state, and the view is derived from that state.
@@ -225,6 +227,8 @@ A `•` before the file name in the title bar means the document has unsaved cha
   * A toggle option to hide/display line numbers in the editor window
 * **Formatting Toolbar**
   * A toggle option to hide/display the formatting toolbar below the editor (off by default)
+* **Insert Spaces Instead of Tabs** and **Indent Width**
+  * Whether `Tab` types spaces (the default) or a tab character, and how wide an indent is (2, 4 or 8)
 
 ### Keyboard Shortcuts
 
@@ -236,6 +240,8 @@ A `•` before the file name in the title bar means the document has unsaved cha
 | `Ctrl`+`Shift`+`S` | Save As |
 | `Ctrl`+`,` | **Preferences** dialog |
 | `Ctrl`+`B` / `Ctrl`+`I` | Bold / italic the editor selection |
+| `Ctrl`+`Shift`+`X` | Strikethrough the editor selection |
+| `Ctrl`+`E` | Mark the editor selection as inline code |
 | `Ctrl`+`K` | Turn the editor selection into a link |
 | `Ctrl`+`W` or `Ctrl`+`Q` | Close the application |
 
@@ -256,6 +262,8 @@ which is normally `~/.config/silk/config.toml`. **Silk** creates this configurat
 | `sync_scroll` | `true` or `false` | Keep the editor and preview scrolled together |
 | `line_numbers` | `true` or `false` | Display line numbers in the editor |
 | `format_toolbar` | `true` or `false` | Show the Markdown formatting toolbar in the editor |
+| `indent_spaces` | `true` (default) or `false` | Type spaces instead of a tab character when pressing `Tab` |
+| `indent_width` | `2`, `4` (default) or `8` | Indent width in spaces. Other values are reset to `4` |
 | `editor_background` | a color string | Custom editor background color |
 | `preview_background` | a color string | Custom preview background color |
 | `[window]` `width`, `height` | integers (pixels) | Window size. Defaults to 1200 × 800 |
@@ -276,6 +284,8 @@ color_scheme = "light"
 sync_scroll = true
 line_numbers = true
 format_toolbar = true
+indent_spaces = true
+indent_width = 4
 
 [editor_background]
 enabled = true
@@ -286,8 +296,8 @@ enabled = true
 color = "rgb(177,146,120)"
 
 [window]
-width = 1200
-height = 800
+width = 1585
+height = 970
 maximized = false
 fullscreened = false
 ```

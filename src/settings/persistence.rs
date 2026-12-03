@@ -12,7 +12,8 @@ use relm4::gtk::glib;
 use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
 
-use super::{ColorScheme, PaneBackground, ViewMode, WindowSettings};
+use super::view::DEFAULT_INDENT_WIDTH;
+use super::{ColorScheme, PaneBackground, ViewMode, WindowSettings, sanitize_indent_width};
 use crate::constants::APP_VER;
 
 const CONFIG_HEADER: &str = "# Silk Configuration (TOML)\n# ";
@@ -27,6 +28,7 @@ const LOCK_RETRY_DELAY: Duration = Duration::from_millis(20);
 static WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
 
 /// Settings elements
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -35,6 +37,8 @@ pub struct Settings {
     pub sync_scroll: bool,
     pub line_numbers: bool,
     pub format_toolbar: bool,
+    pub indent_spaces: bool,
+    pub indent_width: u32,
     pub editor_background: PaneBackground,
     pub preview_background: PaneBackground,
     pub window: WindowSettings,
@@ -48,6 +52,8 @@ impl Default for Settings {
             sync_scroll: true,
             line_numbers: false,
             format_toolbar: false,
+            indent_spaces: true,
+            indent_width: DEFAULT_INDENT_WIDTH,
             editor_background: PaneBackground::default(),
             preview_background: PaneBackground::default(),
             window: WindowSettings::default(),
@@ -81,6 +87,7 @@ impl Settings {
             Err(_) => Self::default(),
         };
         settings.window = settings.window.sanitized();
+        settings.indent_width = sanitize_indent_width(settings.indent_width);
         settings
     }
 

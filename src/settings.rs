@@ -19,5 +19,8 @@ mod window;
 pub use background::PaneBackground;
 pub use color::{default_custom_color, is_light, parse_color, readable_foreground, scheme_palette};
 pub use persistence::Settings;
-pub use view::{ColorScheme, ViewMode};
+pub use view::{
+    ColorScheme, INDENT_WIDTH_LABELS, ViewMode, indent_width_from_index, indent_width_index,
+    sanitize_indent_width,
+};
 pub use window::WindowSettings;

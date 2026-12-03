@@ -11,21 +11,34 @@ use super::App;
 pub use edit::FormatKind;
 use edit::{Edit, apply};
 
+/// Register the custom bundled toolbar icons with the icon theme
+pub(super) fn register_icons() {
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::IconTheme::for_display(&display).add_resource_path("/io/github/richbl/Silk/icons");
+    }
+}
+
 impl FormatKind {
-    // Toolbar layout: buttons in the same group are visually linked
+    // Toolbar layout: buttons in the same group sit together, with a separator between groups
     const GROUPS: &'static [&'static [Self]] = &[
-        &[Self::Bold, Self::Italic],
-        &[Self::Bullets, Self::Numbered],
+        &[Self::Bold, Self::Italic, Self::Strikethrough, Self::Code],
+        &[Self::Heading, Self::Quote],
+        &[Self::Bullets, Self::Numbered, Self::Tasks],
         &[Self::Link],
     ];
 
     fn icon(self) -> &'static str {
         match self {
-            Self::Bold => "format-text-bold-symbolic",
-            Self::Italic => "format-text-italic-symbolic",
-            Self::Bullets => "view-list-bullet-symbolic",
-            Self::Numbered => "view-list-ordered-symbolic",
-            Self::Link => "insert-link-symbolic",
+            Self::Bold => "silk-text-bold-symbolic",
+            Self::Italic => "silk-text-italic-symbolic",
+            Self::Strikethrough => "silk-text-strikethrough-symbolic",
+            Self::Code => "silk-code-symbolic",
+            Self::Heading => "silk-headings-symbolic",
+            Self::Quote => "silk-quotation-symbolic",
+            Self::Bullets => "silk-view-list-bullet-symbolic",
+            Self::Numbered => "silk-view-list-ordered-symbolic",
+            Self::Tasks => "silk-checkbox-symbolic",
+            Self::Link => "silk-insert-link-symbolic",
         }
     }
 
@@ -33,8 +46,13 @@ impl FormatKind {
         match self {
             Self::Bold => "Bold (Ctrl+B)",
             Self::Italic => "Italic (Ctrl+I)",
-            Self::Bullets => "Bulleted List",
-            Self::Numbered => "Numbered List",
+            Self::Strikethrough => "Strikethrough (Ctrl+Shift+X)",
+            Self::Code => "Code (Ctrl+E)",
+            Self::Heading => "Heading (Cycles through levels 1–3)",
+            Self::Quote => "Blockquote",
+            Self::Bullets => "Unordered List",
+            Self::Numbered => "Ordered List",
+            Self::Tasks => "Task List",
             Self::Link => "Link (Ctrl+K)",
         }
     }
@@ -44,15 +62,20 @@ impl FormatKind {
         match self {
             Self::Bold => "win.format-bold",
             Self::Italic => "win.format-italic",
+            Self::Strikethrough => "win.format-strikethrough",
+            Self::Code => "win.format-code",
+            Self::Heading => "win.format-heading",
+            Self::Quote => "win.format-quote",
             Self::Bullets => "win.format-bullets",
             Self::Numbered => "win.format-numbered",
+            Self::Tasks => "win.format-tasks",
             Self::Link => "win.format-link",
         }
     }
 }
 
-/// Build the formatting toolbar: icon buttons wired to `win.format-*` actions. Buttons never take
-/// focus on click, so the editor keeps its selection and cursor
+/// Build the formatting toolbar: icon buttons wired to `win.format-*` actions, with a separator
+/// between groups. Buttons never take focus on click, so the editor keeps its selection and cursor
 pub(super) fn build_format_toolbar() -> gtk::Box {
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     bar.add_css_class("toolbar");
@@ -64,6 +87,9 @@ pub(super) fn build_format_toolbar() -> gtk::Box {
             bar.append(&gtk::Separator::new(gtk::Orientation::Vertical));
         }
 
+        // Buttons sit closer together within a group than the groups do to each other
+        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+
         for kind in *group {
             let button = gtk::Button::builder()
                 .icon_name(kind.icon())
@@ -72,8 +98,10 @@ pub(super) fn build_format_toolbar() -> gtk::Box {
                 .focus_on_click(false)
                 .build();
             button.add_css_class("flat");
-            bar.append(&button);
+            buttons.append(&button);
         }
+
+        bar.append(&buttons);
     }
 
     bar
