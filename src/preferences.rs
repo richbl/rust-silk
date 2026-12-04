@@ -238,7 +238,6 @@ impl SimpleComponent for Preferences {
                     #[name = "indent_spaces_row"]
                     add = &adw::SwitchRow {
                         set_title: "Insert Spaces Instead of Tabs",
-                        set_subtitle: "Recommended for nested Markdown lists",
                         #[watch]
                         set_active: model.settings.indent_spaces,
                     },
@@ -246,7 +245,6 @@ impl SimpleComponent for Preferences {
                     #[name = "indent_width_row"]
                     add = &adw::ComboRow {
                         set_title: "Indent Width",
-                        set_subtitle: "Used by Tab and Shift+Tab, and as the width of a tab character",
                         set_model: Some(&gtk::StringList::new(&INDENT_WIDTH_LABELS)),
                         #[watch]
                         set_selected: indent_width_index(model.settings.indent_width),

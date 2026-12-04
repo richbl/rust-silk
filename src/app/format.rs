@@ -8,8 +8,8 @@ mod edit;
 use relm4::gtk::{self, gdk, glib, prelude::*};
 
 use super::App;
-use edit::{Edit, apply, continue_line};
 pub use edit::FormatKind;
+use edit::{Edit, IndentStyle, apply, continue_line};
 
 /// Register the custom bundled toolbar icons with the icon theme
 pub(super) fn register_icons() {
@@ -24,6 +24,7 @@ impl FormatKind {
         &[Self::Bold, Self::Italic, Self::Strikethrough, Self::Code],
         &[Self::Heading, Self::Quote],
         &[Self::Bullets, Self::Numbered, Self::Tasks],
+        &[Self::Indent, Self::Outdent],
         &[Self::Link],
     ];
 
@@ -38,6 +39,8 @@ impl FormatKind {
             Self::Bullets => "silk-view-list-bullet-symbolic",
             Self::Numbered => "silk-view-list-ordered-symbolic",
             Self::Tasks => "silk-checkbox-symbolic",
+            Self::Outdent => "silk-indent-less-symbolic",
+            Self::Indent => "silk-indent-more-symbolic",
             Self::Link => "silk-insert-link-symbolic",
         }
     }
@@ -53,6 +56,8 @@ impl FormatKind {
             Self::Bullets => "Unordered List",
             Self::Numbered => "Ordered List",
             Self::Tasks => "Task List",
+            Self::Outdent => "Unindent (Ctrl+[)",
+            Self::Indent => "Indent (Ctrl+])",
             Self::Link => "Link (Ctrl+K)",
         }
     }
@@ -69,6 +74,8 @@ impl FormatKind {
             Self::Bullets => "win.format-bullets",
             Self::Numbered => "win.format-numbered",
             Self::Tasks => "win.format-tasks",
+            Self::Outdent => "win.format-outdent",
+            Self::Indent => "win.format-indent",
             Self::Link => "win.format-link",
         }
     }
@@ -119,7 +126,11 @@ impl App {
 
     /// Run a formatting command against the editor's current selection
     pub(super) fn update_format(&self, kind: FormatKind) {
-        let edit = apply(kind, &self.text(), selection_offsets(&self.buffer));
+        let indent = IndentStyle {
+            spaces: self.settings.indent_spaces,
+            width: usize::try_from(self.settings.indent_width).unwrap_or(4),
+        };
+        let edit = apply(kind, &self.text(), selection_offsets(&self.buffer), indent);
         apply_edit(&self.buffer, &edit);
     }
 }

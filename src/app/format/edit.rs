@@ -5,6 +5,7 @@
 
 mod continuation;
 mod heading;
+mod indent;
 mod inline;
 mod line;
 mod link;
@@ -23,11 +24,13 @@ pub enum FormatKind {
     Bullets,
     Numbered,
     Tasks,
+    Outdent,
+    Indent,
     Link,
 }
 
 impl FormatKind {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 12] = [
         Self::Bold,
         Self::Italic,
         Self::Strikethrough,
@@ -37,8 +40,37 @@ impl FormatKind {
         Self::Bullets,
         Self::Numbered,
         Self::Tasks,
+        Self::Outdent,
+        Self::Indent,
         Self::Link,
     ];
+}
+
+/// How one level of indentation is written: a number of spaces, or a tab character
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IndentStyle {
+    pub spaces: bool,
+    pub width: usize,
+}
+
+impl Default for IndentStyle {
+    fn default() -> Self {
+        Self {
+            spaces: true,
+            width: 4,
+        }
+    }
+}
+
+impl IndentStyle {
+    // The text that makes up one level of indentation
+    fn unit(self) -> String {
+        if self.spaces {
+            " ".repeat(self.width)
+        } else {
+            "\t".to_owned()
+        }
+    }
 }
 
 /// One text replacement, plus the selection to restore once it has been applied
@@ -54,7 +86,7 @@ pub struct Edit {
 }
 
 /// Compute the edit for `kind` given the document text and the current selection
-pub fn apply(kind: FormatKind, text: &str, selection: (usize, usize)) -> Edit {
+pub fn apply(kind: FormatKind, text: &str, selection: (usize, usize), indent: IndentStyle) -> Edit {
     let chars: Vec<char> = text.chars().collect();
     let len = chars.len();
     let start = selection.0.min(selection.1).min(len);
@@ -70,6 +102,8 @@ pub fn apply(kind: FormatKind, text: &str, selection: (usize, usize)) -> Edit {
         FormatKind::Bullets => list::toggle(&chars, start, end, list::Kind::Bullet),
         FormatKind::Numbered => list::toggle(&chars, start, end, list::Kind::Numbered),
         FormatKind::Tasks => list::toggle(&chars, start, end, list::Kind::Task),
+        FormatKind::Outdent => indent::shift(&chars, start, end, indent, true),
+        FormatKind::Indent => indent::shift(&chars, start, end, indent, false),
         FormatKind::Link => link::insert(&chars, start, end),
     }
 }
