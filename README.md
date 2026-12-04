@@ -245,6 +245,7 @@ A `•` before the file name in the title bar means the document has unsaved cha
 | `Ctrl`+`Shift`+`X` | Strikethrough the editor selection |
 | `Ctrl`+`E` | Mark the editor selection as inline code |
 | `Ctrl`+`K` | Turn the editor selection into a link |
+| `Ctrl`+`]` / `Ctrl`+`[` | Indent / unindent the current line or selected lines |
 | `Enter` | Continue the current list item or block quote (or end it, if empty) |
 | `Shift`+`Enter` | Insert a plain newline, without continuing a list or quote |
 | `Ctrl`+`W` or `Ctrl`+`Q` | Close the application |

@@ -25,6 +25,8 @@ relm4::new_stateless_action!(pub(super) FormatQuoteAction, WinActions, "format-q
 relm4::new_stateless_action!(pub(super) FormatBulletsAction, WinActions, "format-bullets");
 relm4::new_stateless_action!(pub(super) FormatNumberedAction, WinActions, "format-numbered");
 relm4::new_stateless_action!(pub(super) FormatTasksAction, WinActions, "format-tasks");
+relm4::new_stateless_action!(pub(super) FormatOutdentAction, WinActions, "format-outdent");
+relm4::new_stateless_action!(pub(super) FormatIndentAction, WinActions, "format-indent");
 relm4::new_stateless_action!(pub(super) FormatLinkAction, WinActions, "format-link");
 
 // Register window actions and keyboard shortcuts
@@ -58,6 +60,8 @@ pub(super) fn register_window_actions(
     action!(FormatBulletsAction, Msg::Format(FormatKind::Bullets));
     action!(FormatNumberedAction, Msg::Format(FormatKind::Numbered));
     action!(FormatTasksAction, Msg::Format(FormatKind::Tasks));
+    action!(FormatOutdentAction, Msg::Format(FormatKind::Outdent));
+    action!(FormatIndentAction, Msg::Format(FormatKind::Indent));
     action!(FormatLinkAction, Msg::Format(FormatKind::Link));
     actions.register_for_widget(root);
 
@@ -72,5 +76,7 @@ pub(super) fn register_window_actions(
     app.set_accelerators_for_action::<FormatLinkAction>(&["<Primary>k"]);
     app.set_accelerators_for_action::<FormatStrikethroughAction>(&["<Primary><Shift>x"]);
     app.set_accelerators_for_action::<FormatCodeAction>(&["<Primary>e"]);
+    app.set_accelerators_for_action::<FormatOutdentAction>(&["<Primary>bracketleft"]);
+    app.set_accelerators_for_action::<FormatIndentAction>(&["<Primary>bracketright"]);
     app.set_accels_for_action("window.close", &["<Primary>w", "<Primary>q"]);
 }

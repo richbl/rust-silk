@@ -11,6 +11,8 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-view-list-bullet-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-view-list-ordered-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-checkbox-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-indent-less-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-indent-more-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-insert-link-symbolic.svg</file>
   </gresource>
 </gresources>
