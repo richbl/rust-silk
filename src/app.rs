@@ -426,6 +426,7 @@ impl SimpleComponent for App {
                                 set_hexpand: true,
                                 set_vexpand: true,
 
+                                #[name = "editor_view"]
                                 sourceview5::View {
                                     set_buffer: Some(&model.buffer),
                                     #[watch]
@@ -508,6 +509,8 @@ impl SimpleComponent for App {
         register_app_icons();
 
         let widgets = view_output!();
+
+        format::connect_list_continuation(&widgets.editor_view, &buffer);
 
         widgets.paned.set_end_child(Some(&web_view));
         center_paned(&widgets.paned);

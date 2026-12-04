@@ -5,11 +5,11 @@
 
 mod edit;
 
-use relm4::gtk::{self, prelude::*};
+use relm4::gtk::{self, gdk, glib, prelude::*};
 
 use super::App;
+use edit::{Edit, apply, continue_line};
 pub use edit::FormatKind;
-use edit::{Edit, apply};
 
 /// Register the custom bundled toolbar icons with the icon theme
 pub(super) fn register_icons() {
@@ -119,46 +119,90 @@ impl App {
 
     /// Run a formatting command against the editor's current selection
     pub(super) fn update_format(&self, kind: FormatKind) {
-        let edit = apply(kind, &self.text(), self.selection_offsets());
-        self.apply_edit(&edit);
+        let edit = apply(kind, &self.text(), selection_offsets(&self.buffer));
+        apply_edit(&self.buffer, &edit);
     }
+}
 
-    // Selection (or cursor) as character offsets
-    fn selection_offsets(&self) -> (usize, usize) {
-        let to_usize = |offset: i32| usize::try_from(offset).unwrap_or_default();
+/// Continue (or end) list items and block quotes when Enter is pressed in the editor. Shift+Enter,
+/// or Enter with any other modifier, always inserts a plain newline
+pub(super) fn connect_list_continuation(view: &sourceview5::View, buffer: &sourceview5::Buffer) {
+    let buffer = buffer.clone();
+    let controller = gtk::EventControllerKey::new();
 
-        if let Some((start, end)) = self.buffer.selection_bounds() {
-            (to_usize(start.offset()), to_usize(end.offset()))
-        } else {
-            let cursor = to_usize(self.buffer.cursor_position());
-            (cursor, cursor)
-        }
-    }
+    // Capture phase: this must run before the text view inserts its own newline
+    controller.set_propagation_phase(gtk::PropagationPhase::Capture);
+    controller.connect_key_pressed(move |controller, key, _, state| {
+        let modifiers = gdk::ModifierType::SHIFT_MASK
+            | gdk::ModifierType::CONTROL_MASK
+            | gdk::ModifierType::ALT_MASK
+            | gdk::ModifierType::SUPER_MASK;
+        let is_enter = matches!(key, gdk::Key::Return | gdk::Key::KP_Enter);
 
-    fn iter_at(&self, offset: usize) -> gtk::TextIter {
-        self.buffer
-            .iter_at_offset(i32::try_from(offset).unwrap_or(i32::MAX))
-    }
-
-    // Apply an edit as a single undo step, then restore the selection it asks for
-    fn apply_edit(&self, edit: &Edit) {
-        self.buffer.begin_user_action();
-
-        if edit.start != edit.end {
-            let mut start = self.iter_at(edit.start);
-            let mut end = self.iter_at(edit.end);
-            self.buffer.delete(&mut start, &mut end);
+        // A selection is replaced by Enter as usual
+        if !is_enter || state.intersects(modifiers) || buffer.selection_bounds().is_some() {
+            return glib::Propagation::Proceed;
         }
 
-        if !edit.replacement.is_empty() {
-            let mut at = self.iter_at(edit.start);
-            self.buffer.insert(&mut at, &edit.replacement);
+        let (cursor, _) = selection_offsets(&buffer);
+        let text = buffer
+            .text(&buffer.start_iter(), &buffer.end_iter(), false)
+            .to_string();
+
+        let Some(edit) = continue_line(&text, cursor) else {
+            return glib::Propagation::Proceed;
+        };
+
+        apply_edit(&buffer, &edit);
+
+        // Keep the new line in view, as a normal Enter would
+        if let Some(text_view) = controller
+            .widget()
+            .and_then(|widget| widget.downcast::<gtk::TextView>().ok())
+        {
+            let mut cursor = iter_at(&buffer, edit.selection.1);
+            text_view.scroll_to_iter(&mut cursor, 0.0, false, 0.0, 0.0);
         }
 
-        self.buffer.end_user_action();
+        glib::Propagation::Stop
+    });
 
-        let (from, to) = edit.selection;
-        self.buffer
-            .select_range(&self.iter_at(to), &self.iter_at(from));
+    view.add_controller(controller);
+}
+
+// Selection (or cursor) as character offsets
+fn selection_offsets(buffer: &sourceview5::Buffer) -> (usize, usize) {
+    let to_usize = |offset: i32| usize::try_from(offset).unwrap_or_default();
+
+    if let Some((start, end)) = buffer.selection_bounds() {
+        (to_usize(start.offset()), to_usize(end.offset()))
+    } else {
+        let cursor = to_usize(buffer.cursor_position());
+        (cursor, cursor)
     }
+}
+
+fn iter_at(buffer: &sourceview5::Buffer, offset: usize) -> gtk::TextIter {
+    buffer.iter_at_offset(i32::try_from(offset).unwrap_or(i32::MAX))
+}
+
+// Apply an edit as a single undo step, then restore the selection it asks for
+fn apply_edit(buffer: &sourceview5::Buffer, edit: &Edit) {
+    buffer.begin_user_action();
+
+    if edit.start != edit.end {
+        let mut start = iter_at(buffer, edit.start);
+        let mut end = iter_at(buffer, edit.end);
+        buffer.delete(&mut start, &mut end);
+    }
+
+    if !edit.replacement.is_empty() {
+        let mut at = iter_at(buffer, edit.start);
+        buffer.insert(&mut at, &edit.replacement);
+    }
+
+    buffer.end_user_action();
+
+    let (from, to) = edit.selection;
+    buffer.select_range(&iter_at(buffer, to), &iter_at(buffer, from));
 }

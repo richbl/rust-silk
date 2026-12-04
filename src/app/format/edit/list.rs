@@ -44,8 +44,8 @@ pub(super) fn toggle(chars: &[char], start: usize, end: usize, kind: Kind) -> Ed
     }
 }
 
-// Split a line into its indent length and any list marker (kind, marker length in characters)
-fn parse_prefix(line: &[char]) -> (usize, Option<(Kind, usize)>) {
+/// Split a line into its indent length and any list marker (kind, marker length in characters)
+pub(super) fn parse_prefix(line: &[char]) -> (usize, Option<(Kind, usize)>) {
     let indent = indent_len(line);
     let rest = &line[indent..];
 
