@@ -3,6 +3,7 @@
 //! Every offset in this module is a *character* offset (Unicode scalar values), which is what
 //! `gtk::TextIter::offset()` reports.
 
+mod continuation;
 mod heading;
 mod inline;
 mod line;
@@ -71,6 +72,14 @@ pub fn apply(kind: FormatKind, text: &str, selection: (usize, usize)) -> Edit {
         FormatKind::Tasks => list::toggle(&chars, start, end, list::Kind::Task),
         FormatKind::Link => link::insert(&chars, start, end),
     }
+}
+
+/// What pressing Enter at `cursor` should do in a list item or block quote (continue it, or end it
+/// when the item is empty), or `None` when Enter should behave normally
+pub fn continue_line(text: &str, cursor: usize) -> Option<Edit> {
+    let chars: Vec<char> = text.chars().collect();
+
+    continuation::continue_line(&chars, cursor.min(chars.len()))
 }
 
 #[cfg(test)]

@@ -47,6 +47,18 @@ fn marker_len(line: &[char], indent: usize) -> Option<usize> {
     (rest.first() == Some(&'>')).then(|| 1 + usize::from(rest.get(1) == Some(&' ')))
 }
 
+/// Length of all block quote markers at the start of a line (including indent), or 0 if none
+pub(super) fn prefix_len(line: &[char]) -> usize {
+    let indent = indent_len(line);
+    let mut pos = indent;
+
+    while let Some(len) = marker_len(line, pos) {
+        pos += len;
+    }
+
+    if pos > indent { pos } else { 0 }
+}
+
 // Rebuild the touched lines of a block quote, adding or removing the `>` marker as needed
 fn rebuild_lines(
     lines: &[&[char]],
