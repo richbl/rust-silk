@@ -74,3 +74,88 @@ pub(super) fn no_op(start: usize, end: usize) -> Edit {
         selection: (start, end),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trim_selection_removes_leading_and_trailing_whitespace() {
+        let chars: Vec<char> = "  hello  ".chars().collect();
+        assert_eq!(trim_selection(&chars, 0, chars.len()), (2, 7));
+    }
+
+    #[test]
+    fn trim_selection_handles_whitespace_only_text() {
+        let chars: Vec<char> = "   ".chars().collect();
+        assert_eq!(trim_selection(&chars, 0, chars.len()), (3, 3));
+    }
+
+    #[test]
+    fn indent_len_counts_spaces_and_tabs() {
+        let spaces: Vec<char> = "  item".chars().collect();
+        assert_eq!(indent_len(&spaces), 2);
+
+        let tabs: Vec<char> = "\t  item".chars().collect();
+        assert_eq!(indent_len(&tabs), 3);
+
+        let none: Vec<char> = "item".chars().collect();
+        assert_eq!(indent_len(&none), 0);
+    }
+
+    #[test]
+    fn block_finds_the_contiguous_lines_for_a_selection() {
+        let chars: Vec<char> = "one\ntwo\nthree".chars().collect();
+        let (start, end, lines) = block(&chars, 4, 7);
+
+        assert_eq!(start, 4);
+        assert_eq!(end, 7);
+        assert_eq!(
+            lines.iter().map(|line| collect(line)).collect::<Vec<_>>(),
+            vec!["two"]
+        );
+    }
+
+    #[test]
+    fn block_excludes_the_line_after_a_selection_ending_at_newline() {
+        let chars: Vec<char> = "a\nb\nc".chars().collect();
+        let (start, end, lines) = block(&chars, 0, 2);
+
+        assert_eq!(start, 0);
+        assert_eq!(end, 1);
+        assert_eq!(
+            lines.iter().map(|line| collect(line)).collect::<Vec<_>>(),
+            vec!["a"]
+        );
+    }
+
+    #[test]
+    fn content_indices_skip_blank_lines() {
+        let a: Vec<char> = "a".chars().collect();
+        let blank: Vec<char> = "  ".chars().collect();
+        let b: Vec<char> = "b".chars().collect();
+        let lines = vec![a.as_slice(), blank.as_slice(), b.as_slice()];
+
+        assert_eq!(content_indices(&lines), vec![0, 2]);
+    }
+
+    #[test]
+    fn shift_cursor_moves_with_a_changed_line_prefix() {
+        assert_eq!(shift_cursor(2, 2, 4), 4);
+        assert_eq!(shift_cursor(5, 2, 4), 7);
+        assert_eq!(shift_cursor(1, 2, 4), 4);
+    }
+
+    #[test]
+    fn no_op_preserves_the_original_selection() {
+        assert_eq!(
+            no_op(3, 7),
+            Edit {
+                start: 3,
+                end: 3,
+                replacement: String::new(),
+                selection: (3, 7),
+            }
+        );
+    }
+}

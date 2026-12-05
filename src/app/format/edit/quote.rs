@@ -132,3 +132,58 @@ fn rebuild_line(
 
     (rebuilt, cursor_col)
 }
+
+#[cfg(test)]
+mod tests {
+
+    use crate::app::FormatKind;
+    use crate::app::format::edit::tests::run;
+
+    #[test]
+    fn quote_prefixes_the_cursor_line_and_keeps_the_cursor_in_place() {
+        let (out, s) = run(FormatKind::Quote, "one\ntwo", (6, 6));
+        assert_eq!(out, "one\n> two");
+        assert_eq!(s, (8, 8));
+    }
+
+    #[test]
+    fn quote_toggles_off() {
+        let (out, _) = run(FormatKind::Quote, "> a\n> b", (0, 7));
+        assert_eq!(out, "a\nb");
+    }
+
+    #[test]
+    fn quote_keeps_a_multi_paragraph_selection_as_one_quote() {
+        let text = "a\n\nb";
+        let (out, _) = run(FormatKind::Quote, text, (0, text.chars().count()));
+        assert_eq!(out, "> a\n>\n> b");
+
+        let (back, _) = run(FormatKind::Quote, &out, (0, out.chars().count()));
+        assert_eq!(back, text);
+    }
+
+    #[test]
+    fn quote_only_quotes_lines_that_are_not_already_quoted() {
+        let (out, _) = run(FormatKind::Quote, "> a\nb", (0, 5));
+        assert_eq!(out, "> a\n> b");
+    }
+
+    #[test]
+    fn quote_wraps_list_items_and_preserves_indentation() {
+        let (out, _) = run(FormatKind::Quote, "  - item", (4, 4));
+        assert_eq!(out, "  > - item");
+    }
+
+    #[test]
+    fn quote_on_a_blank_line_starts_a_quote() {
+        let (out, s) = run(FormatKind::Quote, "", (0, 0));
+        assert_eq!(out, "> ");
+        assert_eq!(s, (2, 2));
+    }
+
+    #[test]
+    fn quote_handles_markers_without_a_trailing_space() {
+        let (out, _) = run(FormatKind::Quote, ">tight", (0, 0));
+        assert_eq!(out, "tight");
+    }
+}

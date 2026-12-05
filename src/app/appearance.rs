@@ -109,9 +109,9 @@ fn readable_hex(background: &gdk::RGBA) -> String {
     parse_color(foreground).map_or_else(|| "#000000".to_owned(), |color| color_to_hex(&color))
 }
 
-// The gutter's and formatting toolbar's shades for an editor background:
+// The chrome shades used by various UI elements for an editor background:
 // (background, current-line background, border)
-fn gutter_shades(editor_background: &gdk::RGBA, dark: bool) -> (gdk::RGBA, gdk::RGBA, gdk::RGBA) {
+fn chrome_shades(editor_background: &gdk::RGBA, dark: bool) -> (gdk::RGBA, gdk::RGBA, gdk::RGBA) {
     let background = adjust_color(editor_background, if dark { 0.06 } else { -0.04 });
     let current = adjust_color(&background, if dark { 0.12 } else { -0.10 });
     let border = adjust_color(&background, if dark { 0.20 } else { -0.16 });
@@ -119,36 +119,105 @@ fn gutter_shades(editor_background: &gdk::RGBA, dark: bool) -> (gdk::RGBA, gdk::
     (background, current, border)
 }
 
+// The resolved CSS colors shared by the formatting and find bars
+struct BarCssPalette {
+    background: String,
+    current: String,
+    border: String,
+    foreground: String,
+    hover: String,
+    active: String,
+    separator: String,
+}
+
+impl BarCssPalette {
+    fn resolve(background: Option<&str>, dark: bool) -> Option<Self> {
+        let (editor_background, _) = editor_palette(background, dark);
+        let editor_background = parse_color(&editor_background)?;
+        let (bar, current, border) = chrome_shades(&editor_background, dark);
+        let foreground = parse_color(readable_foreground(&bar)).unwrap_or(gdk::RGBA::BLACK);
+
+        Some(Self {
+            background: color_to_hex(&bar),
+            current: color_to_hex(&current),
+            border: color_to_hex(&border),
+            foreground: color_to_hex(&foreground),
+            hover: color_to_css_rgba(&foreground, 0.10),
+            active: color_to_css_rgba(&foreground, 0.18),
+            separator: color_to_css_rgba(&foreground, 0.20),
+        })
+    }
+}
+
 // The formatting toolbar style-sheet: the gutter's shade of the editor background, with a top
 // border, a readable foreground, and flat buttons whose hover/active fills follow that foreground
 fn format_bar_css_text(background: Option<&str>, dark: bool) -> String {
-    let (editor_background, _) = editor_palette(background, dark);
-    let Some(editor_background) = parse_color(&editor_background) else {
+    let Some(palette) = BarCssPalette::resolve(background, dark) else {
         return String::new();
     };
 
-    let (bar, _, border) = gutter_shades(&editor_background, dark);
-    let foreground = parse_color(readable_foreground(&bar)).unwrap_or(gdk::RGBA::BLACK);
+    format!(
+        ".silk-format-bar {{ background-color: {}; border-top: 1px solid {}; }}\n\
+         .silk-format-bar button {{ color: {}; }}\n\
+         .silk-format-bar button:hover {{ background-color: {}; }}\n\
+         .silk-format-bar button:active {{ background-color: {}; }}\n\
+         .silk-format-bar separator {{ background-color: {}; }}",
+        palette.background,
+        palette.border,
+        palette.foreground,
+        palette.hover,
+        palette.active,
+        palette.separator,
+    )
+}
 
-    let bar = color_to_hex(&bar);
-    let border = color_to_hex(&border);
-    let color = color_to_hex(&foreground);
-    let hover = color_to_css_rgba(&foreground, 0.10);
-    let active = color_to_css_rgba(&foreground, 0.18);
-    let separator = color_to_css_rgba(&foreground, 0.20);
+// The find bar style-sheet: the shade of the find bar background, with a bottom border,
+// a readable foreground, and flat buttons whose hover/active fills follow that foreground
+fn find_bar_css_text(background: Option<&str>, dark: bool) -> String {
+    let Some(palette) = BarCssPalette::resolve(background, dark) else {
+        return String::new();
+    };
 
     format!(
-        ".silk-format-bar {{ background-color: {bar}; border-top: 1px solid {border}; }}\n\
-         .silk-format-bar button {{ color: {color}; }}\n\
-         .silk-format-bar button:hover {{ background-color: {hover}; }}\n\
-         .silk-format-bar button:active {{ background-color: {active}; }}\n\
-         .silk-format-bar separator {{ background-color: {separator}; }}"
+        ".silk-find-bar {{ background-color: {}; border-bottom: 1px solid {}; }}\n\
+         .silk-find-bar, .silk-find-bar button {{ color: {}; }}\n\
+         .silk-find-bar entry {{ background-color: {}; }}\n\
+         .silk-find-bar button:hover {{ background-color: {}; }}\n\
+         .silk-find-bar button:active {{ background-color: {}; }}\n\
+         .silk-find-bar-options > arrow, .silk-find-bar-options > contents \
+             {{ background-color: {}; border: 1px solid {}; }}\n\
+         .silk-find-bar-options, .silk-find-bar-options checkbutton {{ color: {}; }}\n\
+         .silk-find-bar-options checkbutton check \
+             {{ background-color: {}; border-color: {}; color: {}; }}\n\
+         .silk-find-bar-options checkbutton:hover check {{ background-color: {}; }}\n\
+         .silk-find-bar-options checkbutton:active check {{ background-color: {}; }}\n\
+         .silk-find-bar-options checkbutton:checked check \
+             {{ background-color: {}; color: {}; }}",
+        palette.background,
+        palette.border,
+        palette.foreground,
+        palette.current,
+        palette.hover,
+        palette.active,
+        palette.background,
+        palette.border,
+        palette.foreground,
+        palette.background,
+        palette.border,
+        palette.foreground,
+        palette.hover,
+        palette.active,
+        palette.foreground,
+        palette.background,
     )
 }
 
 // How far the selection color moves from the editor background toward the text color
 const SELECTION_MIX: f32 = 0.35;
 const SELECTION_UNFOCUSED_MIX: f32 = 0.20;
+
+// How far a find-bar match moves from the editor background toward the highlight color
+const SEARCH_MATCH_MIX: f32 = 0.45;
 
 // Resolve the foreground and background colors for focused and unfocused selections
 fn selection_palette(
@@ -170,31 +239,85 @@ fn selection_palette(
     )
 }
 
+// Resolve the foreground and background colors for find-bar matches: a yellow highlight tinted
+// by the editor background, so it reads as a highlight on light and dark backgrounds alike
+fn search_match_palette(editor_background: &gdk::RGBA) -> (String, String) {
+    let highlight = gdk::RGBA::new(1.0, 0.82, 0.0, 1.0);
+    let background = mix_color(editor_background, &highlight, SEARCH_MATCH_MIX);
+
+    (readable_hex(&background), color_to_hex(&background))
+}
+
+// The GTKSourceView style scheme for the gutter and formatting toolbar
+struct GutterSchemePalette {
+    editor_background: String,
+    editor_foreground: String,
+    gutter_background: String,
+    gutter_foreground: String,
+    current_background: String,
+    current_foreground: String,
+    border: String,
+    selection_foreground: String,
+    selection_background: String,
+    selection_unfocused_foreground: String,
+    selection_unfocused_background: String,
+    search_match_foreground: String,
+    search_match_background: String,
+}
+
+impl GutterSchemePalette {
+    fn resolve(editor_background: &gdk::RGBA, editor_foreground: &gdk::RGBA, dark: bool) -> Self {
+        let (gutter_background, current_background, border) =
+            chrome_shades(editor_background, dark);
+        let (
+            selection_foreground,
+            selection_background,
+            selection_unfocused_foreground,
+            selection_unfocused_background,
+        ) = selection_palette(editor_background, editor_foreground);
+        let (search_match_foreground, search_match_background) =
+            search_match_palette(editor_background);
+
+        Self {
+            editor_background: color_to_hex(editor_background),
+            editor_foreground: color_to_hex(editor_foreground),
+            gutter_background: color_to_hex(&gutter_background),
+            gutter_foreground: readable_hex(&gutter_background),
+            current_background: color_to_hex(&current_background),
+            current_foreground: readable_hex(&current_background),
+            border: color_to_hex(&border),
+            selection_foreground,
+            selection_background,
+            selection_unfocused_foreground,
+            selection_unfocused_background,
+            search_match_foreground,
+            search_match_background,
+        }
+    }
+}
+
 // Generate the GTKSourceView style scheme XML
 fn gutter_scheme_xml(
     editor_background: &gdk::RGBA,
     editor_foreground: &gdk::RGBA,
     dark: bool,
 ) -> String {
-    let (gutter_background, current_background, border) = gutter_shades(editor_background, dark);
-    let (
-        selection_foreground,
-        selection_background,
-        selection_unfocused_foreground,
-        selection_unfocused_background,
-    ) = selection_palette(editor_background, editor_foreground);
+    let palette = GutterSchemePalette::resolve(editor_background, editor_foreground, dark);
+    format_gutter_scheme_xml(&palette)
+}
 
-    let editor_background = color_to_hex(editor_background);
-    let editor_foreground = color_to_hex(editor_foreground);
+// Generate the GTKSourceView style scheme XML from a resolved palette
+fn format_gutter_scheme_xml(palette: &GutterSchemePalette) -> String {
+    format!(
+        "{}{}{}",
+        format_gutter_header(palette),
+        format_gutter_selection(palette),
+        format_gutter_layout(palette),
+    )
+}
 
-    let gutter_background_hex = color_to_hex(&gutter_background);
-    let gutter_foreground_hex = readable_hex(&gutter_background);
-
-    let current_background_hex = color_to_hex(&current_background);
-    let current_foreground_hex = readable_hex(&current_background);
-
-    let border_hex = color_to_hex(&border);
-
+// Generate the XML header and the editor text style
+fn format_gutter_header(palette: &GutterSchemePalette) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <style-scheme
@@ -205,35 +328,66 @@ fn gutter_scheme_xml(
 
     <style
         name="text"
-        foreground="{editor_foreground}"
-        background="{editor_background}"/>
+        foreground="{}"
+        background="{}"/>"#,
+        palette.editor_foreground, palette.editor_background,
+    )
+}
+
+// Generate the XML for the selection and search-match styles
+fn format_gutter_selection(palette: &GutterSchemePalette) -> String {
+    format!(
+        r#"
 
     <style
         name="selection"
-        foreground="{selection_foreground}"
-        background="{selection_background}"/>
+        foreground="{}"
+        background="{}"/>
 
     <style
         name="selection-unfocused"
-        foreground="{selection_unfocused_foreground}"
-        background="{selection_unfocused_background}"/>
+        foreground="{}"
+        background="{}"/>
+
+    <style
+        name="search-match"
+        foreground="{}"
+        background="{}"/>"#,
+        palette.selection_foreground,
+        palette.selection_background,
+        palette.selection_unfocused_foreground,
+        palette.selection_unfocused_background,
+        palette.search_match_foreground,
+        palette.search_match_background,
+    )
+}
+
+// Generate the XML for the gutter and current-line styles, plus the formatting toolbar
+fn format_gutter_layout(palette: &GutterSchemePalette) -> String {
+    format!(
+        r#"
 
     <style
         name="line-numbers"
-        foreground="{gutter_foreground_hex}"
-        background="{gutter_background_hex}"/>
+        foreground="{}"
+        background="{}"/>
 
     <style
         name="current-line-number"
-        foreground="{current_foreground_hex}"
-        background="{current_background_hex}"
+        foreground="{}"
+        background="{}"
         bold="true"/>
 
     <style
         name="line-numbers-border"
-        background="{border_hex}"/>
+        background="{}"/>
 
-</style-scheme>"#
+</style-scheme>"#,
+        palette.gutter_foreground,
+        palette.gutter_background,
+        palette.current_foreground,
+        palette.current_background,
+        palette.border,
     )
 }
 
@@ -243,9 +397,10 @@ impl App {
         let dark = adw::StyleManager::default().is_dark();
         let background = self.settings.editor_background.active_color();
         let css = format!(
-            "{}\n{}",
+            "{}\n{}\n{}",
             editor_css_text(background, dark),
-            format_bar_css_text(background, dark)
+            format_bar_css_text(background, dark),
+            find_bar_css_text(background, dark)
         );
 
         self.editor_css.load_from_string(&css);
@@ -361,286 +516,4 @@ pub(super) fn build_editor_css() -> gtk::CssProvider {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::settings::PaneBackground;
-    use crate::settings::{ColorScheme, ViewMode, WindowSettings};
-
-    // ---------------------------------------------------------------------
-    // Effects::between
-    // ---------------------------------------------------------------------
-
-    #[test]
-    fn identical_settings_need_no_effects() {
-        let s = Settings::default();
-        assert_eq!(Effects::between(&s, &s), Effects::default());
-    }
-
-    #[test]
-    fn view_mode_change_needs_no_effects() {
-        let old = Settings::default();
-        let new = Settings {
-            view_mode: ViewMode::EditorOnly,
-            ..old.clone()
-        };
-        assert_eq!(Effects::between(&old, &new), Effects::default());
-    }
-
-    #[test]
-    fn window_change_needs_no_effects() {
-        let old = Settings::default();
-        let new = Settings {
-            window: WindowSettings {
-                width: 640,
-                height: 480,
-                maximized: true,
-                fullscreened: true,
-            },
-            ..old.clone()
-        };
-        assert_eq!(Effects::between(&old, &new), Effects::default());
-    }
-
-    #[test]
-    fn color_scheme_change_updates_scheme_and_reloads_shell_only() {
-        let old = Settings::default();
-        let new = Settings {
-            color_scheme: ColorScheme::Dark,
-            ..old.clone()
-        };
-        assert_eq!(
-            Effects::between(&old, &new),
-            Effects {
-                color_scheme: true,
-                editor_css: false,
-                reload_shell: true,
-            }
-        );
-    }
-
-    #[test]
-    fn editor_background_change_regenerates_editor_css_only() {
-        let old = Settings::default();
-        let new = Settings {
-            editor_background: PaneBackground::on("#123456"),
-            ..old.clone()
-        };
-        assert_eq!(
-            Effects::between(&old, &new),
-            Effects {
-                color_scheme: false,
-                editor_css: true,
-                reload_shell: false,
-            }
-        );
-    }
-
-    #[test]
-    fn preview_background_change_reloads_shell_only() {
-        let old = Settings::default();
-        let new = Settings {
-            preview_background: PaneBackground::on("#123456"),
-            ..old.clone()
-        };
-        assert_eq!(
-            Effects::between(&old, &new),
-            Effects {
-                color_scheme: false,
-                editor_css: false,
-                reload_shell: true,
-            }
-        );
-    }
-
-    #[test]
-    fn clearing_a_background_counts_as_a_change() {
-        let old = Settings {
-            editor_background: PaneBackground::on("#123456"),
-            preview_background: PaneBackground::on("#654321"),
-            ..Settings::default()
-        };
-        let new = Settings::default();
-        assert_eq!(
-            Effects::between(&old, &new),
-            Effects {
-                color_scheme: false,
-                editor_css: true,
-                reload_shell: true,
-            }
-        );
-    }
-
-    #[test]
-    fn everything_changing_triggers_every_effect() {
-        let old = Settings::default();
-        let new = Settings {
-            color_scheme: ColorScheme::Light,
-            editor_background: PaneBackground::on("#111111"),
-            preview_background: PaneBackground::on("#222222"),
-            ..old.clone()
-        };
-        assert_eq!(
-            Effects::between(&old, &new),
-            Effects {
-                color_scheme: true,
-                editor_css: true,
-                reload_shell: true,
-            }
-        );
-    }
-
-    // ---------------------------------------------------------------------
-    // editor_css_text
-    // ---------------------------------------------------------------------
-
-    #[test]
-    fn editor_css_without_background_uses_scheme_palette() {
-        let light = editor_css_text(None, false);
-        assert!(
-            light.contains("background-color: #ffffff; color: #241f31;"),
-            "got: {light}"
-        );
-
-        let dark = editor_css_text(None, true);
-        assert!(
-            dark.contains("background-color: #242424; color: #ffffff;"),
-            "got: {dark}"
-        );
-    }
-
-    #[test]
-    fn editor_css_custom_light_background_gets_dark_text() {
-        let css = editor_css_text(Some("#f0f0f0"), false);
-        assert!(
-            css.contains("background-color: #f0f0f0; color: #241f31;"),
-            "got: {css}"
-        );
-    }
-
-    #[test]
-    fn editor_css_custom_dark_background_gets_light_text() {
-        let css = editor_css_text(Some("#101010"), false);
-        assert!(
-            css.contains("background-color: #101010; color: #ffffff;"),
-            "got: {css}"
-        );
-    }
-
-    #[test]
-    fn editor_css_custom_background_ignores_the_system_style() {
-        for bg in ["#f0f0f0", "#101010", "rgb(10,20,30)"] {
-            assert_eq!(
-                editor_css_text(Some(bg), true),
-                editor_css_text(Some(bg), false),
-                "{bg}"
-            );
-        }
-    }
-
-    #[test]
-    fn editor_css_invalid_background_falls_back_to_palette() {
-        for bad in ["", "not-a-color", "#12"] {
-            assert_eq!(
-                editor_css_text(Some(bad), true),
-                editor_css_text(None, true),
-                "{bad:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn editor_css_rejects_injection_via_background() {
-        let css = editor_css_text(Some("red; } body { display: none"), false);
-        assert!(!css.contains("display: none"), "got: {css}");
-    }
-
-    #[test]
-    fn editor_css_targets_the_editor_and_is_well_formed() {
-        let css = editor_css_text(None, false);
-        assert!(
-            css.starts_with("textview.silk-editor, textview.silk-editor text {"),
-            "got: {css}"
-        );
-        assert_eq!(css.matches('{').count(), 1, "got: {css}");
-        assert_eq!(css.matches('}').count(), 1, "got: {css}");
-        assert!(css.trim_end().ends_with('}'), "got: {css}");
-    }
-
-    // ---------------------------------------------------------------------
-    // Selection colors
-    // ---------------------------------------------------------------------
-
-    fn gray(level: f32) -> gdk::RGBA {
-        gdk::RGBA::new(level, level, level, 1.0)
-    }
-
-    #[test]
-    fn mix_color_interpolates_between_its_endpoints() {
-        let (black, white) = (gray(0.0), gray(1.0));
-
-        assert_eq!(mix_color(&black, &white, 0.0), black);
-        assert_eq!(mix_color(&black, &white, 1.0), white);
-        assert_eq!(color_to_hex(&mix_color(&black, &white, 0.5)), "#808080");
-    }
-
-    #[test]
-    fn gutter_scheme_defines_selection_styles_that_differ_from_the_background() {
-        for (background, foreground, dark) in
-            [(gray(1.0), gray(0.0), false), (gray(0.1), gray(1.0), true)]
-        {
-            let xml = gutter_scheme_xml(&background, &foreground, dark);
-            let selection = color_to_hex(&mix_color(&background, &foreground, SELECTION_MIX));
-
-            assert!(xml.contains(r#"name="selection""#));
-            assert!(xml.contains(r#"name="selection-unfocused""#));
-            assert!(xml.contains(&selection));
-            assert_ne!(selection, color_to_hex(&background));
-        }
-    }
-
-    // ---------------------------------------------------------------------
-    // Formatting toolbar colors
-    // ---------------------------------------------------------------------
-
-    #[test]
-    fn format_bar_css_uses_the_gutter_shade_of_a_custom_background() {
-        let background = parse_color("#808080").expect("valid test color");
-        let (shade, _, border) = gutter_shades(&background, false);
-        let css = format_bar_css_text(Some("#808080"), false);
-
-        assert!(css.contains(".silk-format-bar {"), "got: {css}");
-        assert!(css.contains(&color_to_hex(&shade)), "got: {css}");
-        assert!(css.contains(&color_to_hex(&border)), "got: {css}");
-        assert_ne!(color_to_hex(&shade), color_to_hex(&background));
-    }
-
-    #[test]
-    fn format_bar_css_follows_the_scheme_palette_without_a_custom_background() {
-        let light = format_bar_css_text(None, false);
-        let dark = format_bar_css_text(None, true);
-
-        assert!(light.contains(".silk-format-bar"));
-        assert!(dark.contains(".silk-format-bar"));
-        assert_ne!(light, dark);
-    }
-
-    #[test]
-    fn format_bar_css_has_balanced_braces() {
-        let css = format_bar_css_text(Some("#123456"), true);
-
-        assert_eq!(
-            css.matches('{').count(),
-            css.matches('}').count(),
-            "got: {css}"
-        );
-        assert_eq!(css.matches('{').count(), 5, "got: {css}");
-    }
-
-    #[test]
-    fn css_rgba_converts_channels_to_bytes() {
-        assert_eq!(
-            color_to_css_rgba(&gdk::RGBA::new(1.0, 0.0, 0.5, 1.0), 0.25),
-            "rgba(255, 0, 128, 0.25)"
-        );
-    }
-}
+mod tests;

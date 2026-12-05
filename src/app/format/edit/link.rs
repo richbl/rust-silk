@@ -46,3 +46,41 @@ fn looks_like_url(text: &str) -> bool {
     (text.starts_with("http://") || text.starts_with("https://"))
         && !text.chars().any(char::is_whitespace)
 }
+
+#[cfg(test)]
+mod tests {
+
+    use crate::app::FormatKind;
+    use crate::app::format::edit::tests::{picked, run, sel};
+
+    #[test]
+    fn link_wraps_the_selection_and_selects_the_url_placeholder() {
+        let text = "see docs now";
+        let (out, s) = run(FormatKind::Link, text, sel(text, "docs"));
+        assert_eq!(out, "see [docs](url) now");
+        assert_eq!(picked(&out, s), "url");
+    }
+
+    #[test]
+    fn link_uses_a_selected_url_as_the_target() {
+        let text = "go https://example.com now";
+        let (out, s) = run(FormatKind::Link, text, sel(text, "https://example.com"));
+        assert_eq!(out, "go [](https://example.com) now");
+        assert_eq!(s, (4, 4));
+    }
+
+    #[test]
+    fn link_without_selection_inserts_a_template() {
+        let (out, s) = run(FormatKind::Link, "ab", (1, 1));
+        assert_eq!(out, "a[](url)b");
+        assert_eq!(s, (2, 2));
+    }
+
+    #[test]
+    fn link_placeholder_selection_is_correct_after_multibyte_text() {
+        let text = "voilà été";
+        let (out, s) = run(FormatKind::Link, text, sel(text, "été"));
+        assert_eq!(out, "voilà [été](url)");
+        assert_eq!(picked(&out, s), "url");
+    }
+}

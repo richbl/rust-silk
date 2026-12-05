@@ -54,3 +54,68 @@ pub(super) fn cycle(chars: &[char], start: usize, end: usize) -> Edit {
         selection,
     }
 }
+#[cfg(test)]
+mod tests {
+
+    use crate::app::FormatKind;
+    use crate::app::format::edit::tests::{picked, run};
+
+    #[test]
+    fn heading_cycles_through_three_levels_and_back_to_plain() {
+        let mut text = "Title".to_owned();
+        let mut seen = Vec::new();
+
+        for _ in 0..4 {
+            let (out, _) = run(FormatKind::Heading, &text, (2, 2));
+            seen.push(out.clone());
+            text = out;
+        }
+
+        assert_eq!(seen, ["# Title", "## Title", "### Title", "Title"]);
+    }
+
+    #[test]
+    fn heading_keeps_the_cursor_on_the_same_text() {
+        let (out, s) = run(FormatKind::Heading, "Title", (2, 2));
+        assert_eq!(out, "# Title");
+        assert_eq!(s, (4, 4)); // Still after "Ti"
+
+        let (out, s) = run(FormatKind::Heading, &out, s);
+        assert_eq!(out, "## Title");
+        assert_eq!(s, (5, 5));
+    }
+
+    #[test]
+    fn heading_only_changes_the_first_selected_line() {
+        let text = "one\ntwo";
+        let (out, s) = run(FormatKind::Heading, text, (0, text.chars().count()));
+        assert_eq!(out, "# one\ntwo");
+        assert_eq!(picked(&out, s), "# one");
+    }
+
+    #[test]
+    fn heading_deeper_than_three_returns_to_plain() {
+        let (out, _) = run(FormatKind::Heading, "#### Deep", (0, 0));
+        assert_eq!(out, "Deep");
+    }
+
+    #[test]
+    fn heading_ignores_hashes_that_are_not_headings() {
+        let (out, _) = run(FormatKind::Heading, "#hashtag", (0, 0));
+        assert_eq!(out, "# #hashtag");
+    }
+
+    #[test]
+    fn heading_on_a_blank_line_starts_a_heading() {
+        let (out, s) = run(FormatKind::Heading, "", (0, 0));
+        assert_eq!(out, "# ");
+        assert_eq!(s, (2, 2));
+    }
+
+    #[test]
+    fn heading_works_on_multibyte_text() {
+        let (out, s) = run(FormatKind::Heading, "intro\nété", (8, 8));
+        assert_eq!(out, "intro\n# été");
+        assert_eq!(s, (10, 10));
+    }
+}
