@@ -64,6 +64,8 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * Optionally, show a toolbar below the editor window for quick Markdown formatting options
 * **Indentation**
   * Choose between spaces (the default) and tabs, and set the indent width (2, 4 or 8) used by `Tab` and `Shift`+`Tab` for nesting lists
+* **Search and Replace**
+  * Find and replace text in the editor with match highlighting and counter. Options for case, whole words and regular expressions (regex)
 * **List Continuation**
   * Pressing `Enter` in a list item or block quote continues it on the next line (numbers count up, new tasks start unchecked); `Enter` on an empty item ends the list. `Shift`+`Enter` always inserts a plain newline
 * **Light, Dark or System Color Themes**
@@ -246,6 +248,9 @@ A `•` before the file name in the title bar means the document has unsaved cha
 | `Ctrl`+`E` | Mark the editor selection as inline code |
 | `Ctrl`+`K` | Turn the editor selection into a link |
 | `Ctrl`+`]` / `Ctrl`+`[` | Indent / unindent the current line or selected lines |
+| `Ctrl`+`F` | Find in the editor |
+| `Ctrl`+`H` | Find and replace in the editor |
+| `F3` / `Shift`+`F3` (or `Ctrl`+`G` / `Ctrl`+`Shift`+`G`) | Next / previous match |
 | `Enter` | Continue the current list item or block quote (or end it, if empty) |
 | `Shift`+`Enter` | Insert a plain newline, without continuing a list or quote |
 | `Ctrl`+`W` or `Ctrl`+`Q` | Close the application |
@@ -282,7 +287,7 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.5.0
+# v0.6.0
 
 view_mode = "both"
 color_scheme = "light"
@@ -313,7 +318,6 @@ While the intent of the project is to remain minimal, here are some ideas about 
 
 * [ ] Flatpak packaging
 * [ ] Recent files list
-* [ ] Find and replace
 * [ ] Export to HTML and PDF
 
 What else should **Silk** do?

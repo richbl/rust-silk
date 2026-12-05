@@ -17,7 +17,7 @@ pub const APP_VER: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 pub const APP_EXECUTABLE: &str = "silk-markdown-editor";
 
 /// Default window width in pixels
-pub const DEFAULT_WIDTH: i32 = 1200;
+pub const DEFAULT_WIDTH: i32 = 1400;
 
 /// Default window height in pixels
-pub const DEFAULT_HEIGHT: i32 = 800;
+pub const DEFAULT_HEIGHT: i32 = 880;

@@ -8,6 +8,21 @@ use relm4::prelude::*;
 use super::{Action, App, Msg};
 
 impl App {
+    // Run an action that replaces or closes the current document
+    pub(super) fn perform(&mut self, action: Action, sender: &ComponentSender<Self>) {
+        match action {
+            Action::New => {
+                self.file = None;
+                self.set_document_text("");
+            }
+            Action::Open => self.show_open_dialog(sender),
+            Action::Close => {
+                self.buffer.set_modified(false);
+                self.window.close();
+            }
+        }
+    }
+
     // Handle the file-related messages (save, save as, loaded, ...)
     pub(super) fn update_file(&mut self, msg: Msg, sender: &ComponentSender<Self>) {
         match msg {
