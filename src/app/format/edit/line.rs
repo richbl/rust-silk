@@ -75,6 +75,25 @@ pub(super) fn no_op(start: usize, end: usize) -> Edit {
     }
 }
 
+pub(super) fn rebuild_target_lines(
+    lines: &[&[char]],
+    targets: &[usize],
+    mut transform: impl FnMut(usize, &[char]) -> String,
+) -> String {
+    lines
+        .iter()
+        .enumerate()
+        .map(|(i, line)| {
+            if targets.contains(&i) {
+                transform(i, line)
+            } else {
+                collect(line)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,5 +176,18 @@ mod tests {
                 selection: (3, 7),
             }
         );
+    }
+
+    #[test]
+    fn rebuild_target_lines_preserves_untargeted_lines() {
+        let a: Vec<char> = "a".chars().collect();
+        let b: Vec<char> = "b".chars().collect();
+        let c: Vec<char> = "c".chars().collect();
+        let lines = vec![a.as_slice(), b.as_slice(), c.as_slice()];
+
+        let rebuilt =
+            rebuild_target_lines(&lines, &[0, 2], |_i, line| format!(">{}", collect(line)));
+
+        assert_eq!(rebuilt, ">a\nb\n>c");
     }
 }

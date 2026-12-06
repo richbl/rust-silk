@@ -56,37 +56,33 @@ fn color_scheme_change_updates_scheme_and_reloads_shell_only() {
     );
 }
 
+// helper for asserting the effects of a settings change
+fn assert_effects(change: impl FnOnce(&mut Settings), expected: Effects) {
+    let old = Settings::default();
+    let mut new = old.clone();
+    change(&mut new);
+    assert_eq!(Effects::between(&old, &new), expected);
+}
+
 #[test]
 fn editor_background_change_regenerates_editor_css_only() {
-    let old = Settings::default();
-    let new = Settings {
-        editor_background: PaneBackground::on("#123456"),
-        ..old.clone()
-    };
-    assert_eq!(
-        Effects::between(&old, &new),
+    assert_effects(
+        |s| s.editor_background = PaneBackground::on("#123456"),
         Effects {
-            color_scheme: false,
             editor_css: true,
-            reload_shell: false,
-        }
+            ..Effects::default()
+        },
     );
 }
 
 #[test]
 fn preview_background_change_reloads_shell_only() {
-    let old = Settings::default();
-    let new = Settings {
-        preview_background: PaneBackground::on("#123456"),
-        ..old.clone()
-    };
-    assert_eq!(
-        Effects::between(&old, &new),
+    assert_effects(
+        |s| s.preview_background = PaneBackground::on("#123456"),
         Effects {
-            color_scheme: false,
-            editor_css: false,
             reload_shell: true,
-        }
+            ..Effects::default()
+        },
     );
 }
 
@@ -241,11 +237,16 @@ fn gutter_scheme_defines_selection_styles_that_differ_from_the_background() {
 // Formatting toolbar colors
 // ---------------------------------------------------------------------
 
+fn resolved_bar_palette(background: Option<&str>, dark: bool) -> BarCssPalette {
+    BarCssPalette::resolve(background, dark).expect("valid editor palette")
+}
+
 #[test]
 fn format_bar_css_uses_the_gutter_shade_of_a_custom_background() {
     let background = parse_color("#808080").expect("valid test color");
     let (shade, _, border) = chrome_shades(&background, false);
-    let css = format_bar_css_text(Some("#808080"), false);
+    let palette = resolved_bar_palette(Some("#808080"), false);
+    let css = format_bar_css_text(&palette);
 
     assert!(css.contains(".silk-format-bar {"), "got: {css}");
     assert!(css.contains(&color_to_hex(&shade)), "got: {css}");
@@ -255,8 +256,8 @@ fn format_bar_css_uses_the_gutter_shade_of_a_custom_background() {
 
 #[test]
 fn format_bar_css_follows_the_scheme_palette_without_a_custom_background() {
-    let light = format_bar_css_text(None, false);
-    let dark = format_bar_css_text(None, true);
+    let light = format_bar_css_text(&resolved_bar_palette(None, false));
+    let dark = format_bar_css_text(&resolved_bar_palette(None, true));
 
     assert!(light.contains(".silk-format-bar"));
     assert!(dark.contains(".silk-format-bar"));
@@ -265,7 +266,8 @@ fn format_bar_css_follows_the_scheme_palette_without_a_custom_background() {
 
 #[test]
 fn format_bar_css_has_balanced_braces() {
-    let css = format_bar_css_text(Some("#123456"), true);
+    let palette = resolved_bar_palette(Some("#123456"), true);
+    let css = format_bar_css_text(&palette);
 
     assert_eq!(
         css.matches('{').count(),
@@ -277,10 +279,9 @@ fn format_bar_css_has_balanced_braces() {
 
 #[test]
 fn formatting_and_find_bars_share_the_resolved_palette() {
-    let palette = BarCssPalette::resolve(Some("#808080"), false)
-        .expect("a valid custom background resolves a palette");
-    let format_css = format_bar_css_text(Some("#808080"), false);
-    let find_css = find_bar_css_text(Some("#808080"), false);
+    let palette = resolved_bar_palette(Some("#808080"), false);
+    let format_css = format_bar_css_text(&palette);
+    let find_css = find_bar_css_text(&palette);
 
     assert!(format_css.contains(&palette.background));
     assert!(format_css.contains(&palette.border));
@@ -291,8 +292,8 @@ fn formatting_and_find_bars_share_the_resolved_palette() {
 
 #[test]
 fn find_bar_css_is_well_formed_and_follows_the_scheme_palette() {
-    let light = find_bar_css_text(None, false);
-    let dark = find_bar_css_text(None, true);
+    let light = find_bar_css_text(&resolved_bar_palette(None, false));
+    let dark = find_bar_css_text(&resolved_bar_palette(None, true));
 
     assert!(light.starts_with(".silk-find-bar {"), "got: {light}");
     assert_ne!(light, dark);

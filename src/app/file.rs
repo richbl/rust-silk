@@ -7,6 +7,19 @@ use relm4::prelude::*;
 
 use super::{Action, App, Msg};
 
+// Load a file and send the appropriate success or error message
+pub(super) fn load_file(file: gio::File, sender: ComponentSender<App>) {
+    glib::spawn_future_local(async move {
+        match file.load_contents_future().await {
+            Ok((bytes, _)) => match String::from_utf8(bytes.to_vec()) {
+                Ok(text) => sender.input(Msg::Loaded(file, text)),
+                Err(_) => sender.input(Msg::Toast("That file is not valid UTF-8 text".into())),
+            },
+            Err(e) => sender.input(Msg::Toast(format!("Could not open file: {}", e.message()))),
+        }
+    });
+}
+
 impl App {
     // Run an action that replaces or closes the current document
     pub(super) fn perform(&mut self, action: Action, sender: &ComponentSender<Self>) {
@@ -98,13 +111,7 @@ impl App {
                     return;
                 }
             };
-            match file.load_contents_future().await {
-                Ok((bytes, _)) => match String::from_utf8(bytes.to_vec()) {
-                    Ok(text) => sender.input(Msg::Loaded(file, text)),
-                    Err(_) => sender.input(Msg::Toast("That file is not valid UTF-8 text".into())),
-                },
-                Err(e) => sender.input(Msg::Toast(format!("Could not open file: {}", e.message()))),
-            }
+            load_file(file, sender);
         });
     }
 

@@ -2,7 +2,9 @@
 
 use super::{
     Edit,
-    line::{block, collect, content_indices, indent_len, no_op, shift_cursor},
+    line::{
+        block, collect, content_indices, indent_len, no_op, rebuild_target_lines, shift_cursor,
+    },
 };
 
 const TASK_MARKER: &str = "- [ ] ";
@@ -100,14 +102,8 @@ fn rebuild_lines(
 ) -> (String, usize) {
     let mut cursor_col = 0;
     let mut number = 1;
-    let mut rebuilt = Vec::with_capacity(lines.len());
 
-    for (i, line) in lines.iter().enumerate() {
-        if !targets.contains(&i) {
-            rebuilt.push(collect(line));
-            continue;
-        }
-
+    let replacement = rebuild_target_lines(lines, targets, |_i, line| {
         let (indent, old_marker) = parse_prefix(line);
         let old_prefix = indent + old_marker.map_or(0, |(_, len)| len);
         let keep_task =
@@ -125,13 +121,13 @@ fn rebuild_lines(
             cursor_col = shift_cursor(col, old_prefix, new_prefix);
         }
 
-        rebuilt.push(format!(
+        format!(
             "{}{}{}",
             collect(&line[..indent]),
             new_marker,
             collect(&line[old_prefix..])
-        ));
-    }
+        )
+    });
 
-    (rebuilt.join("\n"), cursor_col)
+    (replacement, cursor_col)
 }
