@@ -151,11 +151,7 @@ impl BarCssPalette {
 
 // The formatting toolbar style-sheet: the gutter's shade of the editor background, with a top
 // border, a readable foreground, and flat buttons whose hover/active fills follow that foreground
-fn format_bar_css_text(background: Option<&str>, dark: bool) -> String {
-    let Some(palette) = BarCssPalette::resolve(background, dark) else {
-        return String::new();
-    };
-
+fn format_bar_css_text(palette: &BarCssPalette) -> String {
     format!(
         ".silk-format-bar {{ background-color: {}; border-top: 1px solid {}; }}\n\
          .silk-format-bar button {{ color: {}; }}\n\
@@ -173,11 +169,7 @@ fn format_bar_css_text(background: Option<&str>, dark: bool) -> String {
 
 // The find bar style-sheet: the shade of the find bar background, with a bottom border,
 // a readable foreground, and flat buttons whose hover/active fills follow that foreground
-fn find_bar_css_text(background: Option<&str>, dark: bool) -> String {
-    let Some(palette) = BarCssPalette::resolve(background, dark) else {
-        return String::new();
-    };
-
+fn find_bar_css_text(palette: &BarCssPalette) -> String {
     format!(
         ".silk-find-bar {{ background-color: {}; border-bottom: 1px solid {}; }}\n\
          .silk-find-bar, .silk-find-bar button {{ color: {}; }}\n\
@@ -396,12 +388,15 @@ impl App {
     pub(super) fn apply_editor_css(&self) {
         let dark = adw::StyleManager::default().is_dark();
         let background = self.settings.editor_background.active_color();
-        let css = format!(
-            "{}\n{}\n{}",
-            editor_css_text(background, dark),
-            format_bar_css_text(background, dark),
-            find_bar_css_text(background, dark)
-        );
+        let bar_css =
+            BarCssPalette::resolve(background, dark).map_or_else(String::new, |palette| {
+                format!(
+                    "{}\n{}",
+                    format_bar_css_text(&palette),
+                    find_bar_css_text(&palette),
+                )
+            });
+        let css = format!("{}\n{}", editor_css_text(background, dark), bar_css);
 
         self.editor_css.load_from_string(&css);
         self.apply_gutter_style(dark);

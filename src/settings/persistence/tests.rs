@@ -46,18 +46,22 @@ fn default_values() {
     );
 }
 
-#[test]
-fn toml_round_trip_defaults() -> TestResult {
-    let original = Settings::default();
+// A list marker is a task if it starts with "[ ]" or "[x]" (case-insensitive)
+fn assert_toml_round_trip(original: &Settings) -> TestResult {
     let text = toml::to_string_pretty(&original)?;
     let parsed: Settings = toml::from_str(&text)?;
-    assert_eq!(parsed, original);
+    assert_eq!(parsed, original.clone());
     Ok(())
 }
 
 #[test]
+fn toml_round_trip_defaults() -> TestResult {
+    assert_toml_round_trip(&Settings::default())
+}
+
+#[test]
 fn toml_round_trip_fully_populated() -> TestResult {
-    let original = Settings {
+    assert_toml_round_trip(&Settings {
         view_mode: ViewMode::PreviewOnly,
         color_scheme: ColorScheme::Dark,
         editor_background: PaneBackground::on("rgb(10,20,30)"),
@@ -73,11 +77,7 @@ fn toml_round_trip_fully_populated() -> TestResult {
             maximized: true,
             fullscreened: false,
         },
-    };
-    let text = toml::to_string_pretty(&original)?;
-    let parsed: Settings = toml::from_str(&text)?;
-    assert_eq!(parsed, original);
-    Ok(())
+    })
 }
 
 #[test]

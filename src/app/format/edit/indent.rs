@@ -2,7 +2,7 @@
 
 use super::{
     Edit, IndentStyle,
-    line::{block, collect, content_indices, no_op, shift_cursor},
+    line::{block, collect, content_indices, no_op, rebuild_target_lines, shift_cursor},
     list,
 };
 
@@ -29,14 +29,8 @@ pub(super) fn shift(
     let cursor = (start == end).then(|| start - block_start);
     let mut cursor_col = 0;
     let mut changed = false;
-    let mut rebuilt = Vec::with_capacity(lines.len());
 
-    for (i, line) in lines.iter().enumerate() {
-        if !targets.contains(&i) {
-            rebuilt.push(collect(line));
-            continue;
-        }
-
+    let replacement = rebuild_target_lines(&lines, &targets, |i, line| {
         let (prefix_removed, prefix_added) = if outdent {
             (removable_indent(line, style), 0)
         } else {
@@ -48,14 +42,17 @@ pub(super) fn shift(
         }
 
         changed |= prefix_removed > 0 || prefix_added > 0;
-        rebuilt.push(format!("{}{}", collect(&unit[..prefix_added]), collect(&line[prefix_removed..])));
-    }
+        format!(
+            "{}{}",
+            collect(&unit[..prefix_added]),
+            collect(&line[prefix_removed..])
+        )
+    });
 
     if !changed {
         return no_op(start, end);
     }
 
-    let replacement = rebuilt.join("\n");
     let selection = cursor.map_or(
         (block_start, block_start + replacement.chars().count()),
         |_| (block_start + cursor_col, block_start + cursor_col),

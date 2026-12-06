@@ -2,7 +2,7 @@
 
 use relm4::adw;
 use relm4::adw::prelude::*;
-use relm4::gtk::{self, gio, glib};
+use relm4::gtk::{self, gio};
 use relm4::prelude::*;
 use sourceview5::prelude::*;
 
@@ -14,22 +14,6 @@ use super::window::{
 use super::{App, Msg, appearance, format, preview, scroll, search, view_menu};
 use crate::preferences::Preferences;
 use crate::settings::Settings;
-
-// If a file was supplied on the command line (or via "Open With…"), load it into the editor
-fn load_initial_file(file: gio::File, sender: ComponentSender<App>) {
-    glib::spawn_future_local(async move {
-        match file.load_contents_future().await {
-            Ok((bytes, _)) => match String::from_utf8(bytes.to_vec()) {
-                Ok(text) => sender.input(Msg::Loaded(file, text)),
-                Err(_) => sender.input(Msg::Toast("That file is not valid UTF-8 text".into())),
-            },
-            Err(error) => sender.input(Msg::Toast(format!(
-                "Could not open file: {}",
-                error.message()
-            ))),
-        }
-    });
-}
 
 #[relm4::component(pub)]
 impl SimpleComponent for App {
@@ -251,7 +235,7 @@ impl SimpleComponent for App {
         model.sync_initial_state(&root, &buffer, &sender);
 
         if let Some(file) = init {
-            load_initial_file(file, sender);
+            super::file::load_file(file, sender);
         }
 
         ComponentParts { model, widgets }
