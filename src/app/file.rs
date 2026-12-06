@@ -4,6 +4,7 @@ use relm4::adw;
 use relm4::adw::prelude::*;
 use relm4::gtk::{self, gio, glib};
 use relm4::prelude::*;
+use std::path::{Component, Path, PathBuf};
 
 use super::{Action, App, Msg};
 
@@ -26,6 +27,7 @@ impl App {
         match action {
             Action::New => {
                 self.file = None;
+                self.sync_preview_base();
                 self.set_document_text("");
             }
             Action::Open => self.show_open_dialog(sender),
@@ -47,6 +49,7 @@ impl App {
             Msg::SaveTo(file, then) => self.write_file(file, then, sender),
             Msg::Saved(file, then) => {
                 self.file = Some(file);
+                self.sync_preview_base();
                 if let Some(action) = then {
                     self.perform(action, sender);
                 }
@@ -59,6 +62,7 @@ impl App {
             }
             Msg::Loaded(file, text) => {
                 self.file = Some(file);
+                self.sync_preview_base();
                 self.set_document_text(&text);
             }
             _ => unreachable!("file message handler called with unexpected message"),
@@ -115,6 +119,23 @@ impl App {
         });
     }
 
+    // Show the image chooser (starting in the document's folder) and report the chosen image
+    pub(super) fn show_image_dialog(&self, sender: &ComponentSender<Self>) {
+        let dialog = image_dialog("Insert Image");
+        if let Some(folder) = self.file.as_ref().and_then(gio::File::parent) {
+            dialog.set_initial_folder(Some(&folder));
+        }
+        let window = self.window.clone();
+        let sender = sender.clone();
+
+        glib::spawn_future_local(async move {
+            match dialog.open_future(Some(&window)).await {
+                Ok(file) => sender.input(Msg::ImageChosen(file)),
+                Err(e) => report_dialog_error(&sender, &e, "Could not choose image"),
+            }
+        });
+    }
+
     // Show the file save dialog, optionally continuing with an action afterwards
     fn show_save_dialog(&self, then: Option<Action>, sender: &ComponentSender<Self>) {
         let dialog = markdown_dialog("Save Markdown File");
@@ -167,19 +188,96 @@ fn markdown_dialog(title: &str) -> gtk::FileDialog {
     markdown.add_suffix("md");
     markdown.add_suffix("markdown");
 
+    filtered_dialog(title, &markdown)
+}
+
+// The image types the preview can display
+const IMAGE_MIME_TYPES: [&str; 7] = [
+    "image/png",
+    "image/jpeg",
+    "image/gif",
+    "image/webp",
+    "image/svg+xml",
+    "image/avif",
+    "image/bmp",
+];
+const IMAGE_SUFFIXES: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp"];
+
+// Create a file dialog filtered for images
+fn image_dialog(title: &str) -> gtk::FileDialog {
+    let images = gtk::FileFilter::new();
+    images.set_name(Some("Images"));
+    for mime_type in IMAGE_MIME_TYPES {
+        images.add_mime_type(mime_type);
+    }
+    for suffix in IMAGE_SUFFIXES {
+        images.add_suffix(suffix);
+    }
+
+    filtered_dialog(title, &images)
+}
+
+// Create a file dialog that offers `primary` (selected by default) and "All Files"
+fn filtered_dialog(title: &str, primary: &gtk::FileFilter) -> gtk::FileDialog {
     let all = gtk::FileFilter::new();
     all.set_name(Some("All Files"));
     all.add_pattern("*");
 
     let filters = gio::ListStore::new::<gtk::FileFilter>();
-    filters.append(&markdown);
+    filters.append(primary);
     filters.append(&all);
 
     gtk::FileDialog::builder()
         .title(title)
         .filters(&filters)
-        .default_filter(&markdown)
+        .default_filter(primary)
         .build()
+}
+
+/// How the document should refer to `image`: relative to the document's folder when the image is
+/// nearby, otherwise by absolute path (which is also what an unsaved document gets)
+pub(super) fn image_reference(document: Option<&gio::File>, image: &gio::File) -> String {
+    let Some(target) = image.path() else {
+        return image.uri().to_string();
+    };
+
+    let relative = document
+        .and_then(gio::File::parent)
+        .and_then(|folder| folder.path())
+        .and_then(|folder| relative_path(&folder, &target));
+
+    relative.unwrap_or(target).to_string_lossy().into_owned()
+}
+
+// How many folders up a relative path may climb before an absolute path reads better
+const MAX_PARENT_STEPS: usize = 3;
+
+// The path from folder `from` to `to` (both absolute), or `None` when they have little in common
+// or the result would climb too far
+fn relative_path(from: &Path, to: &Path) -> Option<PathBuf> {
+    if !from.is_absolute() || !to.is_absolute() {
+        return None;
+    }
+
+    let from: Vec<Component> = from.components().collect();
+    let to: Vec<Component> = to.components().collect();
+
+    // Sharing only the root isn't "nearby"
+    let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let parents = from.len() - shared;
+    if shared < 2 || parents > MAX_PARENT_STEPS {
+        return None;
+    }
+
+    let mut path = PathBuf::new();
+    for _ in 0..parents {
+        path.push("..");
+    }
+    for component in &to[shared..] {
+        path.push(component.as_os_str());
+    }
+
+    (!path.as_os_str().is_empty()).then_some(path)
 }
 
 // The toast text for a failed dialog operation, or `None` when the user simply dismissed
@@ -202,6 +300,79 @@ fn report_dialog_error(sender: &ComponentSender<App>, error: &glib::Error, conte
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relative_path_to_a_file_in_the_same_folder() {
+        assert_eq!(
+            relative_path(Path::new("/home/u/docs"), Path::new("/home/u/docs/a.png")),
+            Some(PathBuf::from("a.png"))
+        );
+    }
+
+    #[test]
+    fn relative_path_into_a_subfolder() {
+        assert_eq!(
+            relative_path(
+                Path::new("/home/u/docs"),
+                Path::new("/home/u/docs/img/a.png")
+            ),
+            Some(PathBuf::from("img/a.png"))
+        );
+    }
+
+    #[test]
+    fn relative_path_climbs_to_a_nearby_folder() {
+        assert_eq!(
+            relative_path(Path::new("/home/u/docs"), Path::new("/home/u/pics/a.png")),
+            Some(PathBuf::from("../pics/a.png"))
+        );
+        assert_eq!(
+            relative_path(Path::new("/home/u/docs/x"), Path::new("/home/u/a.png")),
+            Some(PathBuf::from("../../a.png"))
+        );
+    }
+
+    #[test]
+    fn relative_path_gives_up_when_the_paths_share_only_the_root_or_climb_too_far() {
+        assert_eq!(
+            relative_path(Path::new("/home/u/docs"), Path::new("/mnt/disk/a.png")),
+            None
+        );
+        assert_eq!(
+            relative_path(Path::new("/a/b/c/d/e"), Path::new("/a/x.png")),
+            None
+        );
+    }
+
+    #[test]
+    fn relative_path_requires_absolute_paths_and_a_real_target() {
+        assert_eq!(
+            relative_path(Path::new("docs"), Path::new("/a/b.png")),
+            None
+        );
+        assert_eq!(relative_path(Path::new("/a"), Path::new("b.png")), None);
+        assert_eq!(relative_path(Path::new("/a/b"), Path::new("/a/b")), None);
+    }
+
+    #[test]
+    fn images_are_referenced_relative_to_a_saved_document() {
+        let document = gio::File::for_path("/home/u/docs/notes.md");
+        let image = gio::File::for_path("/home/u/docs/img/a b.png");
+        assert_eq!(image_reference(Some(&document), &image), "img/a b.png");
+    }
+
+    #[test]
+    fn images_are_referenced_by_absolute_path_without_a_saved_document() {
+        let image = gio::File::for_path("/home/u/pics/a.png");
+        assert_eq!(image_reference(None, &image), "/home/u/pics/a.png");
+    }
+
+    #[test]
+    fn images_far_from_the_document_are_referenced_by_absolute_path() {
+        let document = gio::File::for_path("/home/u/docs/notes.md");
+        let image = gio::File::for_path("/mnt/disk/a.png");
+        assert_eq!(image_reference(Some(&document), &image), "/mnt/disk/a.png");
+    }
 
     #[test]
     fn dismissed_dialog_is_not_reported() {

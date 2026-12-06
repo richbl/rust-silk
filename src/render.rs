@@ -20,14 +20,14 @@ pub fn markdown_to_html(markdown: &str) -> String {
     out
 }
 
-// The CSP blocks scripts, remote styles, frames and network access inside the previewed document
-// (raw HTML in Markdown is passed through by the pulldown-cmark crate logic)
+// The CSP blocks scripts, remote styles, frames and network access inside the previewed document.
+// Raw HTML in Markdown is passed through by the pulldown-cmark crate logic.
 const SHELL: &str = r#"<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src https: data:; style-src 'unsafe-inline'">
+      content="default-src 'none'; img-src https: data: file:; style-src 'unsafe-inline'">
 <style>
   :root { color-scheme: __SCHEME__; }
   body {
@@ -219,6 +219,21 @@ mod tests {
         assert!(html.contains("default-src 'none'"));
         assert!(!html.contains("script-src"));
         assert!(!html.contains("unsafe-eval"));
+    }
+
+    #[test]
+    fn shell_csp_allows_images_from_the_web_disk_and_data_uris_only() {
+        let html = shell_html(ColorScheme::System, None);
+        assert!(html.contains("img-src https: data: file:;"), "got: {html}");
+    }
+
+    #[test]
+    fn markdown_keeps_local_image_paths_as_written() {
+        assert_eq!(
+            markdown_to_html("![alt](images/pic.png)"),
+            "<p><img src=\"images/pic.png\" alt=\"alt\" /></p>\n"
+        );
+        assert!(markdown_to_html("![a](<my pics/a.png>)").contains("src=\"my%20pics/a.png\""));
     }
 
     #[test]

@@ -15,6 +15,28 @@ use super::{App, Msg, appearance, format, preview, scroll, search, view_menu};
 use crate::preferences::Preferences;
 use crate::settings::Settings;
 
+impl App {
+    /// Post-view setup: attach the preview pane, apply initial visibility,
+    /// CSS and shell state, and sync editor/preview.
+    fn finish_init(
+        &mut self,
+        widgets: &AppWidgets,
+        root: &<Self as Component>::Root,
+        sender: &ComponentSender<Self>,
+    ) {
+        widgets.paned.set_end_child(Some(&self.web_view));
+        center_paned(&widgets.paned);
+
+        self.web_view
+            .set_visible(self.settings.view_mode.shows_preview());
+        self.apply_editor_css();
+        self.reload_shell();
+
+        let buffer = self.buffer.clone();
+        self.sync_initial_state(root, &buffer, sender);
+    }
+}
+
 #[relm4::component(pub)]
 impl SimpleComponent for App {
     type Init = Option<gio::File>;
@@ -217,22 +239,14 @@ impl SimpleComponent for App {
             file: None,
             dirty: false,
             preview_ready: false,
+            preview_base: preview::base_uri(None),
         };
 
         register_app_icons();
 
         let widgets = view_output!();
 
-        widgets.paned.set_end_child(Some(&web_view));
-        center_paned(&widgets.paned);
-
-        model
-            .web_view
-            .set_visible(model.settings.view_mode.shows_preview());
-        model.apply_editor_css();
-        model.reload_shell();
-
-        model.sync_initial_state(&root, &buffer, &sender);
+        model.finish_init(&widgets, &root, &sender);
 
         if let Some(file) = init {
             super::file::load_file(file, sender);
@@ -276,6 +290,8 @@ impl SimpleComponent for App {
             msg @ (Msg::ShowPreferences | Msg::ShowAbout | Msg::Toast(_)) => self.update_ui(msg),
             Msg::Format(kind) => self.update_format(kind),
             Msg::Search(command) => self.update_search(command),
+            Msg::InsertImage => self.show_image_dialog(&sender),
+            Msg::ImageChosen(file) => self.insert_image_file(&file),
         }
     }
 }

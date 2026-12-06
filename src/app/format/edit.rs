@@ -5,6 +5,7 @@
 
 mod continuation;
 mod heading;
+mod image;
 mod indent;
 mod inline;
 mod line;
@@ -27,10 +28,11 @@ pub enum FormatKind {
     Outdent,
     Indent,
     Link,
+    Image,
 }
 
 impl FormatKind {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Bold,
         Self::Italic,
         Self::Strikethrough,
@@ -43,6 +45,7 @@ impl FormatKind {
         Self::Outdent,
         Self::Indent,
         Self::Link,
+        Self::Image,
     ];
 }
 
@@ -88,9 +91,7 @@ pub struct Edit {
 /// Compute the edit for `kind` given the document text and the current selection
 pub fn apply(kind: FormatKind, text: &str, selection: (usize, usize), indent: IndentStyle) -> Edit {
     let chars: Vec<char> = text.chars().collect();
-    let len = chars.len();
-    let start = selection.0.min(selection.1).min(len);
-    let end = selection.0.max(selection.1).min(len);
+    let (start, end) = bounds(chars.len(), selection);
 
     match kind {
         FormatKind::Bold => inline::toggle(&chars, start, end, "**"),
@@ -105,7 +106,24 @@ pub fn apply(kind: FormatKind, text: &str, selection: (usize, usize), indent: In
         FormatKind::Outdent => indent::shift(&chars, start, end, indent, true),
         FormatKind::Indent => indent::shift(&chars, start, end, indent, false),
         FormatKind::Link => link::insert(&chars, start, end),
+        FormatKind::Image => image::insert_address(&chars, start, end),
     }
+}
+
+/// Insert an image from a file path: `![alt](path)`, with the alt text selected for editing
+pub fn image_from_path(text: &str, selection: (usize, usize), path: &str) -> Edit {
+    let chars: Vec<char> = text.chars().collect();
+    let (start, end) = bounds(chars.len(), selection);
+
+    image::insert_path(&chars, start, end, path)
+}
+
+// An ordered selection, kept within a text of `len` characters
+fn bounds(len: usize, selection: (usize, usize)) -> (usize, usize) {
+    (
+        selection.0.min(selection.1).min(len),
+        selection.0.max(selection.1).min(len),
+    )
 }
 
 /// What pressing Enter at `cursor` should do in a list item or block quote (continue it, or end it

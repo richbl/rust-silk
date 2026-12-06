@@ -14,5 +14,6 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-indent-less-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-indent-more-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-insert-link-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/silk-insert-image-symbolic.svg</file>
   </gresource>
 </gresources>

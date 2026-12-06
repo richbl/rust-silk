@@ -60,6 +60,8 @@ pub enum Msg {
     Toast(String),
     Format(FormatKind),
     Search(SearchCommand),
+    InsertImage,
+    ImageChosen(gio::File),
 }
 
 /// The main window of the application
@@ -80,4 +82,5 @@ pub struct App {
     file: Option<gio::File>,
     dirty: bool,
     preview_ready: bool,
+    preview_base: String,
 }
