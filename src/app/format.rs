@@ -5,11 +5,11 @@
 
 mod edit;
 
-use relm4::gtk::{self, gdk, glib, prelude::*};
-
 use super::App;
 pub use edit::FormatKind;
-use edit::{Edit, IndentStyle, apply, continue_line};
+
+use edit::{Edit, IndentStyle, apply, continue_line, image_from_path};
+use relm4::gtk::{self, gdk, gio, glib, prelude::*};
 
 /// Register the custom bundled toolbar icons with the icon theme
 pub(super) fn register_icons() {
@@ -18,6 +18,9 @@ pub(super) fn register_icons() {
     }
 }
 
+/// The window action that asks for an image file to insert (see `App::show_image_dialog`)
+const INSERT_IMAGE_ACTION: &str = "win.insert-image";
+
 impl FormatKind {
     // Toolbar layout: buttons in the same group sit together, with a separator between groups
     const GROUPS: &'static [&'static [Self]] = &[
@@ -25,7 +28,7 @@ impl FormatKind {
         &[Self::Heading, Self::Quote],
         &[Self::Bullets, Self::Numbered, Self::Tasks],
         &[Self::Indent, Self::Outdent],
-        &[Self::Link],
+        &[Self::Link, Self::Image],
     ];
 
     fn icon(self) -> &'static str {
@@ -42,6 +45,7 @@ impl FormatKind {
             Self::Outdent => "silk-indent-less-symbolic",
             Self::Indent => "silk-indent-more-symbolic",
             Self::Link => "silk-insert-link-symbolic",
+            Self::Image => "silk-insert-image-symbolic",
         }
     }
 
@@ -59,6 +63,7 @@ impl FormatKind {
             Self::Outdent => "Unindent (Ctrl+[)",
             Self::Indent => "Indent (Ctrl+])",
             Self::Link => "Link (Ctrl+K)",
+            Self::Image => "Insert Image",
         }
     }
 
@@ -77,6 +82,7 @@ impl FormatKind {
             Self::Outdent => "win.format-outdent",
             Self::Indent => "win.format-indent",
             Self::Link => "win.format-link",
+            Self::Image => "win.format-image",
         }
     }
 }
@@ -98,6 +104,11 @@ pub(super) fn build_format_toolbar() -> gtk::Box {
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 2);
 
         for kind in *group {
+            if *kind == FormatKind::Image {
+                buttons.append(&image_menu_button());
+                continue;
+            }
+
             let button = gtk::Button::builder()
                 .icon_name(kind.icon())
                 .tooltip_text(kind.tooltip())
@@ -114,6 +125,24 @@ pub(super) fn build_format_toolbar() -> gtk::Box {
     bar
 }
 
+// The image button is a menu: choose an image file, or type in an address
+fn image_menu_button() -> gtk::MenuButton {
+    let menu = gio::Menu::new();
+    menu.append(Some("Choose Image File…"), Some(INSERT_IMAGE_ACTION));
+    menu.append(
+        Some("Enter Image Address"),
+        Some(FormatKind::Image.action_name()),
+    );
+
+    gtk::MenuButton::builder()
+        .icon_name(FormatKind::Image.icon())
+        .tooltip_text(FormatKind::Image.tooltip())
+        .menu_model(&menu)
+        .focus_on_click(false)
+        .css_classes(["flat"])
+        .build()
+}
+
 impl App {
     /// Formatting only makes sense while the editor pane is visible
     pub(super) fn sync_format_actions(&self) {
@@ -122,6 +151,14 @@ impl App {
         for kind in FormatKind::ALL {
             self.window.action_set_enabled(kind.action_name(), enabled);
         }
+        self.window.action_set_enabled(INSERT_IMAGE_ACTION, enabled);
+    }
+
+    /// Insert an image chosen with the file chooser at the editor's selection
+    pub(super) fn insert_image_file(&self, file: &gio::File) {
+        let path = super::file::image_reference(self.file.as_ref(), file);
+        let edit = image_from_path(&self.text(), selection_offsets(&self.buffer), &path);
+        apply_edit(&self.buffer, &edit);
     }
 
     /// Run a formatting command against the editor's current selection

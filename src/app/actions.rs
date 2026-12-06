@@ -33,6 +33,8 @@ relm4::new_stateless_action!(pub(super) FormatTasksAction, WinActions, "format-t
 relm4::new_stateless_action!(pub(super) FormatOutdentAction, WinActions, "format-outdent");
 relm4::new_stateless_action!(pub(super) FormatIndentAction, WinActions, "format-indent");
 relm4::new_stateless_action!(pub(super) FormatLinkAction, WinActions, "format-link");
+relm4::new_stateless_action!(pub(super) FormatImageAction, WinActions, "format-image");
+relm4::new_stateless_action!(pub(super) InsertImageAction, WinActions, "insert-image");
 
 // Set keyboard shortcuts for the actions
 fn set_accelerators(app: &gtk::Application) {
@@ -96,6 +98,8 @@ pub(super) fn register_window_actions(
     action!(FormatOutdentAction, Msg::Format(FormatKind::Outdent));
     action!(FormatIndentAction, Msg::Format(FormatKind::Indent));
     action!(FormatLinkAction, Msg::Format(FormatKind::Link));
+    action!(FormatImageAction, Msg::Format(FormatKind::Image));
+    action!(InsertImageAction, Msg::InsertImage);
     actions.register_for_widget(root);
 
     let app = relm4::main_application();

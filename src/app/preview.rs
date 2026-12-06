@@ -10,7 +10,46 @@ use super::{App, Msg};
 use crate::render::{markdown_to_html, shell_html};
 use crate::settings::parse_color;
 
+/// The base URI of the preview page: the document's folder, so that relative image paths resolve
+/// against it. This guarantees that an unsaved document (or one that isn't a local file), which
+/// uses the filesystem root, will still work
+pub(super) fn base_uri(file: Option<&gio::File>) -> String {
+    file.and_then(gio::File::parent)
+        .filter(|dir| dir.has_uri_scheme("file"))
+        .map_or_else(|| ROOT_URI.to_owned(), |dir| directory_uri(&dir.uri()))
+}
+
+const ROOT_URI: &str = "file:///";
+
+// A directory URI with the trailing slash that makes relative paths resolve inside it
+fn directory_uri(uri: &str) -> String {
+    if uri.ends_with('/') {
+        uri.to_owned()
+    } else {
+        format!("{uri}/")
+    }
+}
+
+// Is `target` a `#fragment` link within the page that is currently shown?
+fn is_same_page_link(target: &str, current: Option<&str>) -> bool {
+    let Some((page, _)) = target.split_once('#') else {
+        return false;
+    };
+
+    current.is_some_and(|current| current.split('#').next() == Some(page))
+}
+
 impl App {
+    // Reload the preview if the document moved to a different folder, so its images still resolve
+    pub(super) fn sync_preview_base(&mut self) {
+        let base = base_uri(self.file.as_ref());
+
+        if base != self.preview_base {
+            self.preview_base = base;
+            self.reload_shell();
+        }
+    }
+
     // Update the preview with the current editor text when ready
     pub(super) fn push_preview(&self) {
         if !self.preview_ready {
@@ -37,8 +76,10 @@ impl App {
             .and_then(parse_color)
             .unwrap_or(gdk::RGBA::new(0.0, 0.0, 0.0, 0.0));
         self.web_view.set_background_color(&rgba);
-        self.web_view
-            .load_html(&shell_html(self.settings.color_scheme, background), None);
+        self.web_view.load_html(
+            &shell_html(self.settings.color_scheme, background),
+            Some(self.preview_base.as_str()),
+        );
     }
 }
 
@@ -56,7 +97,7 @@ pub(super) fn build_preview(sender: &ComponentSender<App>) -> WebView {
         }
     });
 
-    web_view.connect_decide_policy(|_, decision, kind| {
+    web_view.connect_decide_policy(|web_view, decision, kind| {
         use webkit6::{NavigationPolicyDecision, NavigationType, PolicyDecisionType};
 
         if !matches!(
@@ -77,6 +118,11 @@ pub(super) fn build_preview(sender: &ComponentSender<App>) -> WebView {
         }
 
         if let Some(uri) = action.request().and_then(|r| r.uri()) {
+            // Links within the page (such as footnote references) are left to scroll as usual
+            if is_same_page_link(&uri, web_view.uri().as_deref()) {
+                return false;
+            }
+
             gtk::UriLauncher::new(&uri).launch(
                 None::<&gtk::Window>,
                 None::<&gio::Cancellable>,
@@ -89,4 +135,56 @@ pub(super) fn build_preview(sender: &ComponentSender<App>) -> WebView {
     });
 
     web_view
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unsaved_documents_use_the_filesystem_root() {
+        assert_eq!(base_uri(None), "file:///");
+    }
+
+    #[test]
+    fn saved_documents_use_their_folder_with_a_trailing_slash() {
+        let file = gio::File::for_path("/home/user/notes/doc.md");
+        assert_eq!(base_uri(Some(&file)), "file:///home/user/notes/");
+    }
+
+    #[test]
+    fn documents_in_the_root_folder_keep_a_single_slash() {
+        let file = gio::File::for_path("/doc.md");
+        assert_eq!(base_uri(Some(&file)), "file:///");
+    }
+
+    #[test]
+    fn non_local_documents_fall_back_to_the_root() {
+        let file = gio::File::for_uri("https://example.com/docs/doc.md");
+        assert_eq!(base_uri(Some(&file)), "file:///");
+    }
+
+    #[test]
+    fn directory_uris_always_end_with_a_slash() {
+        assert_eq!(directory_uri("file:///a/b"), "file:///a/b/");
+        assert_eq!(directory_uri("file:///a/b/"), "file:///a/b/");
+    }
+
+    #[test]
+    fn fragment_links_on_the_current_page_are_recognized() {
+        let page = Some("file:///a/b/");
+        assert!(is_same_page_link("file:///a/b/#fn1", page));
+        assert!(is_same_page_link(
+            "file:///a/b/#fn1",
+            Some("file:///a/b/#top")
+        ));
+    }
+
+    #[test]
+    fn other_links_are_not_same_page_links() {
+        let page = Some("file:///a/b/");
+        assert!(!is_same_page_link("https://example.com/#top", page));
+        assert!(!is_same_page_link("file:///a/b/other.md", page));
+        assert!(!is_same_page_link("file:///a/b/#x", None));
+    }
 }

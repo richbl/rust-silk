@@ -20,4 +20,4 @@ pub const APP_EXECUTABLE: &str = "silk-markdown-editor";
 pub const DEFAULT_WIDTH: i32 = 1400;
 
 /// Default window height in pixels
-pub const DEFAULT_HEIGHT: i32 = 880;
+pub const DEFAULT_HEIGHT: i32 = 900;

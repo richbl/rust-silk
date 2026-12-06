@@ -66,6 +66,8 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * Choose between spaces (the default) and tabs, and set the indent width (2, 4 or 8) used by `Tab` and `Shift`+`Tab` for nesting lists
 * **Search and Replace**
   * Find and replace text in the editor with match highlighting and counter. Options for case, whole words and regular expressions (regex)
+* **Images**
+  * Insert an image from the formatting toolbar: choose an external file or enter an address using Markdown syntax
 * **List Continuation**
   * Pressing `Enter` in a list item or block quote continues it on the next line (numbers count up, new tasks start unchecked); `Enter` on an empty item ends the list. `Shift`+`Enter` always inserts a plain newline
 * **Light, Dark or System Color Themes**
@@ -287,7 +289,7 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.6.0
+# v0.7.0
 
 view_mode = "both"
 color_scheme = "light"
