@@ -6,14 +6,14 @@ use relm4::prelude::*;
 use std::path::Path;
 
 use super::App;
-use crate::constants::{ABOUT, APP_NAME};
-
-/// Title shown for a document that has not yet been saved to a file
-const UNTITLED: &str = "Untitled Document";
+use crate::constants::{ABOUT, APP_NAME, UNTITLED_DOCUMENT};
 
 // The name to show for a document, given its file's base name (if any)
 fn display_name(basename: Option<&Path>) -> String {
-    basename.map_or_else(|| UNTITLED.to_owned(), |p| p.to_string_lossy().into_owned())
+    basename.map_or_else(
+        || UNTITLED_DOCUMENT.to_owned(),
+        |p| p.to_string_lossy().into_owned(),
+    )
 }
 
 // The window title: the name, prefixed with a bullet when there are unsaved changes
@@ -30,12 +30,13 @@ fn save_enabled(dirty: bool, has_file: bool) -> bool {
 // The Markdown shown in a fresh editor buffer
 fn welcome_text() -> String {
     format!(
-        "# Welcome to {APP_NAME}\n\n---\n\n## {ABOUT}\n\n**Start typing Markdown on the left, \
+        "# Welcome to {APP_NAME}\n\n---\n\n### {ABOUT}\n\n**Start typing Markdown on the left, \
         and it gets rendered on the right**\n\n- Create, open, edit and save files\n\
         - Choose which windows to display in the application\n\
         - Toggle between light, dark and system themes\n\
         - Quickly format Markdown text with available formatting toolbar\n\
-        - Search/Replace with search options\n\
+        - Search/Replace toolbar with search options\n\
+        - Print your rendered Markdown document via the `Print...` menu\n\
         - In **Preferences**\n  \
         - Set synchronized window scrolling\n  \
         - Choose color schemes and customize background colors\n  \
@@ -105,8 +106,7 @@ mod tests {
 
     #[test]
     fn display_name_without_a_file_is_untitled() {
-        assert_eq!(display_name(None), "Untitled Document");
-        assert_eq!(display_name(None), UNTITLED);
+        assert_eq!(display_name(None), UNTITLED_DOCUMENT);
     }
 
     #[test]
@@ -152,8 +152,8 @@ mod tests {
 
     #[test]
     fn window_title_works_for_untitled_documents() {
-        assert_eq!(window_title(UNTITLED, false), "Untitled Document");
-        assert_eq!(window_title(UNTITLED, true), "• Untitled Document");
+        assert_eq!(window_title(UNTITLED_DOCUMENT, false), "Untitled Document");
+        assert_eq!(window_title(UNTITLED_DOCUMENT, true), "• Untitled Document");
     }
 
     #[test]
@@ -200,7 +200,7 @@ mod tests {
         );
         assert!(html.contains(&format!("<h2>{ABOUT}</h2>")), "got: {html}");
         assert!(html.contains("<strong>Preferences</strong>"), "got: {html}");
-        assert_eq!(html.matches("<li>").count(), 11, "got: {html}");
+        assert_eq!(html.matches("<li>").count(), 12, "got: {html}");
     }
 
     #[test]

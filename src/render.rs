@@ -25,31 +25,138 @@ pub fn markdown_to_html(markdown: &str) -> String {
 const SHELL: &str = r#"<!DOCTYPE html>
 <html>
 <head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src https: data: file:; style-src 'unsafe-inline'">
-<style>
-  :root { color-scheme: __SCHEME__; }
-  body {
-    __THEME__
-    font-family: system-ui, sans-serif;
-    line-height: 1.6;
-    margin: 0;
-    padding: 24px;
-  }
-  main { max-width: 80ch; margin: 0 auto; }
-  img { max-width: 100%; }
-  pre, code { font-family: ui-monospace, monospace; background: rgba(127,127,127,.15); border-radius: 4px; }
-  pre { padding: 12px; overflow-x: auto; }
-  code { padding: 2px 4px; }
-  pre code { padding: 0; background: none; }
-  blockquote { border-left: 4px solid rgba(127,127,127,.4); margin-left: 0; padding-left: 16px; }
-  table { border-collapse: collapse; }
-  th, td { border: 1px solid rgba(127,127,127,.4); padding: 4px 10px; }
-  hr { border: 0; border-top: 1px solid rgba(127,127,127,.4); }
-</style>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data: file:; style-src 'unsafe-inline'; form-action 'none'">
+  <style>
+    :root {
+      color-scheme: __SCHEME__;
+    }
+    body {
+      __THEME__ font-family: system-ui, sans-serif;
+      font-size: 16px;
+      line-height: 1.4;
+      margin: 0;
+      padding: 24px;
+    }
+    main {
+      max-width: none;
+      margin: 0;
+    }
+    img {
+      max-width: 100%;
+      height: auto;
+    }
+    pre,
+    code {
+      font-family: ui-monospace, monospace;
+      background: rgba(127, 127, 127, .15);
+      border-radius: 4px;
+    }
+    pre {
+      padding: 12px;
+      overflow-x: auto;
+    }
+    code {
+      padding: 2px 4px;
+    }
+    pre code {
+      padding: 0;
+      background: none;
+    }
+    blockquote {
+      border-left: 4px solid rgba(127, 127, 127, .4);
+      margin-left: 0;
+      padding-left: 16px;
+    }
+    table {
+      border-collapse: collapse;
+    }
+    th,td {
+      border: 1px solid rgba(127, 127, 127, .4);
+      padding: 4px 10px;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid rgba(127, 127, 127, .4);
+    }
+      h1,
+      h2,
+      h3,
+      h4,
+      h5,
+      h6 {
+        line-height: 1.0;
+        margin-block-start: 0.8em;
+        margin-block-end: 0.4em;
+      }
+      h1 { font-size: 2em; }
+      h2 { font-size: 1.8em; }
+      h3 { font-size: 1.6em; }
+      h4 { font-size: 1.4em; }
+      h5 { font-size: 1.2em; }
+      h6 { font-size: 1.0em; }    
+
+    /* Printing styles */
+
+    @media print {
+      :root {
+        color-scheme: light;
+      }
+      body {
+        font-size: 10pt;
+        background: #ffffff !important;
+        color: #000000 !important;
+        padding: 0;
+        margin: 0;
+      }
+      pre {
+        max-width: 100%;
+        font-size: 8pt;
+        white-space: pre-wrap !important;
+        overflow-wrap: anywhere;
+        overflow: visible !important;
+        background: #f2f2f2 !important;
+        color: #000000 !important;
+      }
+      pre code,
+      pre code * {
+        white-space: inherit !important;
+        overflow-wrap: inherit;
+        color: inherit !important;
+      }
+      code {
+        background: #f2f2f2 !important;
+        color: #000000 !important;
+      }
+      a {
+        color: #000000 !important;
+        text-decoration: underline;
+      }
+      blockquote {
+        border-left-color: #999999;
+      }
+      th,
+      td {
+        border-color: #999999;
+      }
+      hr {
+        border-top-color: #999999;
+      }
+      h1,
+      h2,
+      h3,
+      h4,
+      h5,
+      h6 {
+        break-after: avoid;
+        page-break-after: avoid;
+      }
+    }
+  </style>
 </head>
-<body><main id="content"></main></body>
+<body>
+  <main id="content"></main>
+</body>
 </html>"#;
 
 /// Generates the full HTML shell for the markdown previewer, injecting color schemes and background

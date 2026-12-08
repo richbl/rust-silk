@@ -12,6 +12,7 @@ use super::{Action, App, Msg};
 // The action types used by the `menu!` macro in `component.rs` must be visible to the parent module
 relm4::new_action_group!(pub(super) WinActions, "win");
 relm4::new_stateless_action!(pub(super) NewAction, WinActions, "new");
+relm4::new_stateless_action!(pub(super) PrintAction, WinActions, "print");
 relm4::new_stateless_action!(pub(super) OpenAction, WinActions, "open");
 relm4::new_stateless_action!(pub(super) SaveAction, WinActions, "save");
 relm4::new_stateless_action!(pub(super) SaveAsAction, WinActions, "save-as");
@@ -42,6 +43,7 @@ fn set_accelerators(app: &gtk::Application) {
     app.set_accelerators_for_action::<OpenAction>(&["<Primary>o"]);
     app.set_accelerators_for_action::<SaveAction>(&["<Primary>s"]);
     app.set_accelerators_for_action::<SaveAsAction>(&["<Primary><Shift>s"]);
+    app.set_accelerators_for_action::<PrintAction>(&["<Primary>p"]);
     app.set_accelerators_for_action::<PreferencesAction>(&["<Primary>comma"]);
     app.set_accelerators_for_action::<FindAction>(&["<Primary>f"]);
     app.set_accelerators_for_action::<FindReplaceAction>(&["<Primary>h"]);
@@ -77,6 +79,7 @@ pub(super) fn register_window_actions(
     action!(OpenAction, Msg::Request(Action::Open));
     action!(SaveAction, Msg::Save(None));
     action!(SaveAsAction, Msg::SaveAs(None));
+    action!(PrintAction, Msg::Print);
     action!(PreferencesAction, Msg::ShowPreferences);
     action!(AboutAction, Msg::ShowAbout);
     action!(FindAction, Msg::Search(SearchCommand::Find));

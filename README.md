@@ -66,6 +66,8 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * Choose between spaces (the default) and tabs, and set the indent width (2, 4 or 8) used by `Tab` and `Shift`+`Tab` for nesting lists
 * **Search and Replace**
   * Find and replace text in the editor with match highlighting and counter. Options for case, whole words and regular expressions (regex)
+* **Printing**
+  * Print your rendered Markdown document via the `Print...` menu
 * **Images**
   * Insert an image from the formatting toolbar: choose an external file or enter an address using Markdown syntax
 * **List Continuation**
@@ -255,6 +257,7 @@ A `•` before the file name in the title bar means the document has unsaved cha
 | `F3` / `Shift`+`F3` (or `Ctrl`+`G` / `Ctrl`+`Shift`+`G`) | Next / previous match |
 | `Enter` | Continue the current list item or block quote (or end it, if empty) |
 | `Shift`+`Enter` | Insert a plain newline, without continuing a list or quote |
+| `Ctrl`+`P` | Display the **Print Dialog** so you can print your Markdown document |
 | `Ctrl`+`W` or `Ctrl`+`Q` | Close the application |
 
 ## Configuration
@@ -289,7 +292,7 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.7.0
+# v0.8.0
 
 view_mode = "both"
 color_scheme = "light"
@@ -320,7 +323,7 @@ While the intent of the project is to remain minimal, here are some ideas about 
 
 * [ ] Flatpak packaging
 * [ ] Recent files list
-* [ ] Export to HTML and PDF
+* [ ] Export to HTML and PDF (printing available)
 
 What else should **Silk** do?
 

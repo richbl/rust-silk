@@ -7,6 +7,7 @@ mod document;
 mod file;
 mod format;
 mod preview;
+mod print;
 mod scroll;
 mod search;
 mod view_menu;
@@ -58,6 +59,9 @@ pub enum Msg {
     ShowPreferences,
     ShowAbout,
     Toast(String),
+    Print,
+    PrintFinished,
+    PrintFailed(String),
     Format(FormatKind),
     Search(SearchCommand),
     InsertImage,
@@ -72,6 +76,7 @@ pub struct App {
     gutter_style_manager: sourceview5::StyleSchemeManager,
     gutter_style_dir: std::path::PathBuf,
     web_view: WebView,
+    print_operation: Option<webkit6::PrintOperation>,
     editor_css: gtk::CssProvider,
     editor_vert_adj: gtk::Adjustment,
     sync: ScrollSync,
