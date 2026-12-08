@@ -6,7 +6,7 @@ use relm4::gtk::{self, gio};
 use relm4::prelude::*;
 use sourceview5::prelude::*;
 
-use super::actions::{AboutAction, PreferencesAction, SaveAsAction};
+use super::actions::{AboutAction, PreferencesAction, PrintAction, SaveAsAction};
 use super::document::build_buffer;
 use super::window::{
     center_paned, connect_style_changes, register_app_icons, setup_gutter_style_manager,
@@ -48,6 +48,9 @@ impl SimpleComponent for App {
             "Save As…" => SaveAsAction,
         },
         primary_menu: {
+            section!{
+              "Print..." => PrintAction,
+            },
             section! {
                 "Preferences" => PreferencesAction,
                 "About Silk" => AboutAction,
@@ -227,6 +230,7 @@ impl SimpleComponent for App {
             toasts: toasts.clone(),
             buffer: buffer.clone(),
             web_view: web_view.clone(),
+            print_operation: None,
             gutter_style_manager,
             gutter_style_dir,
             editor_css,
@@ -288,6 +292,8 @@ impl SimpleComponent for App {
             | Msg::SetPreviewBackground(_)
             | Msg::SettingsChanged(_)) => self.update_settings(msg),
             msg @ (Msg::ShowPreferences | Msg::ShowAbout | Msg::Toast(_)) => self.update_ui(msg),
+            Msg::Print => self.print(&sender),
+            msg @ (Msg::PrintFinished | Msg::PrintFailed(_)) => self.update_print(msg),
             Msg::Format(kind) => self.update_format(kind),
             Msg::Search(command) => self.update_search(command),
             Msg::InsertImage => self.show_image_dialog(&sender),
