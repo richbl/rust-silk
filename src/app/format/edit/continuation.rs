@@ -94,3 +94,6 @@ fn next_marker(marker_text: &[char], kind: Kind) -> String {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

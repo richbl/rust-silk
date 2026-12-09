@@ -1,6 +1,7 @@
 //! Bold, italic, strikethrough, and inline-code formatting tests
 
-use super::*;
+use crate::app::FormatKind;
+use crate::app::format::edit::tests::{picked, run, sel};
 
 #[test]
 fn bold_wraps_the_selection_and_keeps_it_selected() {

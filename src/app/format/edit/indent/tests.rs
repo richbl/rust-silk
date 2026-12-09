@@ -1,6 +1,9 @@
 //! Indent and outdent formatting tests
+//!
 
-use super::*;
+use crate::app::FormatKind;
+use crate::app::format::IndentStyle;
+use crate::app::format::edit::tests::{run, run_styled, sel};
 
 const TABS: IndentStyle = IndentStyle {
     spaces: false,

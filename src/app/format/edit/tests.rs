@@ -1,14 +1,20 @@
-//! Tests for the pure formatting transformations
+//! Tests for `apply`, `continue_line`, and other formatting commands
 
 use super::*;
 
-// Apply an edit to `text` using character offsets, as the buffer would
-pub fn apply_edit(text: &str, edit: &Edit) -> (String, (usize, usize)) {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out: String = chars[..edit.start].iter().collect();
-    out.push_str(&edit.replacement);
-    out.extend(&chars[edit.end..]);
-    (out, edit.selection)
+// The text covered by a selection in the result
+pub fn picked(text: &str, selection: (usize, usize)) -> String {
+    text.chars()
+        .skip(selection.0)
+        .take(selection.1 - selection.0)
+        .collect()
+}
+
+// Character-offset selection covering the first occurrence of `needle`
+pub fn sel(text: &str, needle: &str) -> (usize, usize) {
+    let byte = text.find(needle).expect("needle not in text");
+    let start = text[..byte].chars().count();
+    (start, start + needle.chars().count())
 }
 
 // Run a formatting command and apply its edit to `text`
@@ -23,22 +29,16 @@ pub fn run_styled(
     selection: (usize, usize),
     style: IndentStyle,
 ) -> (String, (usize, usize)) {
-    apply_edit(text, &apply(kind, text, selection, style))
+    apply_edit_to_text(text, &apply(kind, text, selection, style))
 }
 
-// Character-offset selection covering the first occurrence of `needle`
-pub fn sel(text: &str, needle: &str) -> (usize, usize) {
-    let byte = text.find(needle).expect("needle not in text");
-    let start = text[..byte].chars().count();
-    (start, start + needle.chars().count())
-}
-
-// The text covered by a selection in the result
-pub fn picked(text: &str, selection: (usize, usize)) -> String {
-    text.chars()
-        .skip(selection.0)
-        .take(selection.1 - selection.0)
-        .collect()
+// Apply an edit to `text` using character offsets, as the buffer would
+pub fn apply_edit_to_text(text: &str, edit: &Edit) -> (String, (usize, usize)) {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out: String = chars[..edit.start].iter().collect();
+    out.push_str(&edit.replacement);
+    out.extend(&chars[edit.end..]);
+    (out, edit.selection)
 }
 
 #[test]
@@ -56,8 +56,3 @@ fn out_of_range_and_reversed_selections_are_tolerated() {
     let (out, _) = run(FormatKind::Bold, "hello", (5, 0));
     assert_eq!(out, "**hello**");
 }
-
-mod continuation;
-mod indent;
-mod inline;
-mod list;

@@ -145,3 +145,6 @@ fn has_marker_before(chars: &[char], pos: usize, marker: &[char]) -> bool {
 fn has_marker_after(chars: &[char], pos: usize, marker: &[char]) -> bool {
     chars.get(pos) == Some(&marker[0])
 }
+
+#[cfg(test)]
+mod tests;

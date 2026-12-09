@@ -1,6 +1,7 @@
 //! Bullet, numbered, and task-list formatting tests
 
-use super::*;
+use crate::app::FormatKind;
+use crate::app::format::edit::tests::run;
 
 #[test]
 fn bullets_on_a_cursor_line_keep_the_cursor_in_place() {

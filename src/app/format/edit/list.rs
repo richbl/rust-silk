@@ -131,3 +131,6 @@ fn rebuild_lines(
 
     (replacement, cursor_col)
 }
+
+#[cfg(test)]
+mod tests;
