@@ -198,7 +198,7 @@ mod tests {
             html.contains(&format!("<h1>Welcome to {APP_NAME}</h1>")),
             "got: {html}"
         );
-        assert!(html.contains(&format!("<h2>{ABOUT}</h2>")), "got: {html}");
+        assert!(html.contains(&format!("<h3>{ABOUT}</h3>")), "got: {html}");
         assert!(html.contains("<strong>Preferences</strong>"), "got: {html}");
         assert_eq!(html.matches("<li>").count(), 12, "got: {html}");
     }
