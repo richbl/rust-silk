@@ -81,11 +81,11 @@ mod tests {
     use super::*;
     use crate::app::FormatKind;
     use crate::app::format::edit::image_from_path;
-    use crate::app::format::edit::tests::{apply_edit, picked, run, sel};
+    use crate::app::format::edit::tests::{apply_edit_to_text, picked, run, sel};
 
     // Insert an image from `path` at `selection` in `text`
     fn from_path(text: &str, selection: (usize, usize), path: &str) -> (String, (usize, usize)) {
-        apply_edit(text, &image_from_path(text, selection, path))
+        apply_edit_to_text(text, &image_from_path(text, selection, path))
     }
 
     #[test]

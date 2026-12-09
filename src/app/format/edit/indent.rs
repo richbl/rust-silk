@@ -129,3 +129,5 @@ fn block_with_children(
 
     (block_start, block_end, lines)
 }
+#[cfg(test)]
+mod tests;

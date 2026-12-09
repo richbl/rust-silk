@@ -1,10 +1,11 @@
 //! Enter-key continuation tests for lists and block quotes
 
-use super::*;
+use super::super::continue_line;
+use crate::app::format::edit::tests::apply_edit_to_text;
 
 fn enter(text: &str, cursor: usize) -> Option<(String, usize)> {
     let edit = continue_line(text, cursor)?;
-    let (out, selection) = apply_edit(text, &edit);
+    let (out, selection) = apply_edit_to_text(text, &edit);
     assert_eq!(selection.0, selection.1, "Enter leaves a plain cursor");
     Some((out, selection.0))
 }
