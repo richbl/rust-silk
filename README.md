@@ -333,6 +333,8 @@ fullscreened = false
 While the intent of the project is to remain minimal, here are some ideas about possible additional features:
 
 * Flatpak packaging?
+* Spell checker?
+* Insert Markdown table?
 * Recent files list?
 * Export to HTML and PDF?
   * Document printing (i.e., PDF export) available in v0.7.0+
