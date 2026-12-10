@@ -311,3 +311,36 @@ fn css_rgba_converts_channels_to_bytes() {
         "rgba(255, 0, 128, 0.25)"
     );
 }
+
+// ---------------------------------------------------------------------
+// custom font
+// ---------------------------------------------------------------------
+
+#[test]
+fn font_change_updates_editor_and_preview() {
+    let mut new = Settings::default();
+    new.font.set_custom(true, "Monospace 11");
+
+    assert_eq!(
+        Effects::between(&Settings::default(), &new),
+        Effects {
+            color_scheme: false,
+            editor_css: true,
+            reload_shell: true,
+        }
+    );
+}
+
+#[test]
+fn system_font_adds_no_editor_rule() {
+    assert_eq!(font_css_text(None), "");
+}
+
+#[test]
+fn custom_font_adds_an_editor_rule() {
+    let font = fonts::parse_font("Serif 14").unwrap();
+    let css = font_css_text(Some(&font));
+
+    assert!(css.starts_with("textview.silk-editor { font-family: serif;"));
+    assert!(css.ends_with("font-size: 14pt; }"));
+}

@@ -190,5 +190,17 @@ pub fn shell_html(scheme: ColorScheme, background: Option<&str>) -> String {
         .replace("__THEME__", &theme)
 }
 
+/// Add the custom font to a shell page, for screen and print; printed code blocks scale with it
+pub fn with_font(shell: String, declarations: Option<&str>) -> String {
+    let Some(declarations) = declarations else {
+        return shell;
+    };
+    let style = format!(
+        "<style>body {{ {declarations} }} @media print {{ pre {{ font-size: 0.8em; }} }}</style>"
+    );
+
+    shell.replacen("</head>", &format!("{style}\n</head>"), 1)
+}
+
 #[cfg(test)]
 mod tests;

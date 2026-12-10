@@ -1,12 +1,13 @@
 //! Appearance: settings changes, editor CSS and color scheme
 
 use super::{App, Msg};
+use crate::fonts;
 use crate::preferences::PrefsMsg;
 use crate::settings::{
     Settings, default_custom_color, parse_color, readable_foreground, scheme_palette,
 };
 use relm4::adw;
-use relm4::gtk::{self, gdk};
+use relm4::gtk::{self, gdk, pango};
 use relm4::prelude::*;
 use sourceview5::prelude::*;
 use std::fs;
@@ -25,11 +26,13 @@ struct Effects {
 impl Effects {
     fn between(old: &Settings, new: &Settings) -> Self {
         let color_scheme = old.color_scheme != new.color_scheme;
+        let font = old.font.active_font() != new.font.active_font();
         Self {
             color_scheme,
-            editor_css: old.editor_background.active_color()
-                != new.editor_background.active_color(),
-            reload_shell: color_scheme
+            editor_css: font
+                || old.editor_background.active_color() != new.editor_background.active_color(),
+            reload_shell: font
+                || color_scheme
                 || old.preview_background.active_color() != new.preview_background.active_color(),
         }
     }
@@ -54,6 +57,13 @@ fn editor_css_text(background: Option<&str>, dark: bool) -> String {
         "textview.silk-editor, textview.silk-editor text \
          {{ background-color: {bg}; color: {fg}; }}"
     )
+}
+
+// The editor font rule, or nothing so that the system monospace font applies
+fn font_css_text(font: Option<&pango::FontDescription>) -> String {
+    font.map_or_else(String::new, |font| {
+        format!("textview.silk-editor {{ {} }}", fonts::css_declarations(font))
+    })
 }
 
 // Shift an RGBA color toward white or black
@@ -396,7 +406,13 @@ impl App {
                     find_bar_css_text(&palette),
                 )
             });
-        let css = format!("{}\n{}", editor_css_text(background, dark), bar_css);
+        let css = format!(
+            "{}\n{}\n{bar_css}",
+            editor_css_text(background, dark),
+            font_css_text(
+                fonts::renderable_font(&self.settings.font, &self.window.pango_context()).as_ref()
+            ),
+        );
 
         self.editor_css.load_from_string(&css);
         self.apply_gutter_style(dark);

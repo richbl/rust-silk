@@ -7,7 +7,8 @@ use webkit6::WebView;
 use webkit6::prelude::*;
 
 use super::{App, Msg};
-use crate::render::{markdown_to_html, shell_html};
+use crate::fonts;
+use crate::render::{markdown_to_html, shell_html, with_font};
 use crate::settings::parse_color;
 
 /// The base URI of the preview page: the document's folder, so that relative image paths resolve
@@ -76,8 +77,11 @@ impl App {
             .and_then(parse_color)
             .unwrap_or(gdk::RGBA::new(0.0, 0.0, 0.0, 0.0));
         self.web_view.set_background_color(&rgba);
+        let font = fonts::renderable_font(&self.settings.font, &self.web_view.pango_context());
+        let font = font.as_ref().map(fonts::css_declarations);
+        let shell = shell_html(self.settings.color_scheme, background);
         self.web_view.load_html(
-            &shell_html(self.settings.color_scheme, background),
+            &with_font(shell, font.as_deref()),
             Some(self.preview_base.as_str()),
         );
     }

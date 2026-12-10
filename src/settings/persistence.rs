@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::view::DEFAULT_INDENT_WIDTH;
 use super::{ColorScheme, PaneBackground, ViewMode, WindowSettings, sanitize_indent_width};
 use crate::constants::APP_VER;
+use crate::fonts::FontPreference;
 
 const CONFIG_HEADER: &str = "# Silk Configuration (TOML)\n# ";
 
@@ -41,6 +42,7 @@ pub struct Settings {
     pub indent_width: u32,
     pub editor_background: PaneBackground,
     pub preview_background: PaneBackground,
+    pub font: FontPreference,
     pub window: WindowSettings,
 }
 
@@ -56,6 +58,7 @@ impl Default for Settings {
             indent_width: DEFAULT_INDENT_WIDTH,
             editor_background: PaneBackground::default(),
             preview_background: PaneBackground::default(),
+            font: FontPreference::default(),
             window: WindowSettings::default(),
         }
     }

@@ -12,6 +12,7 @@ use relm4::adw::prelude::*;
 use relm4::gtk::{self, gdk};
 use relm4::prelude::*;
 
+use crate::fonts;
 use crate::settings::{
     ColorScheme, INDENT_WIDTH_LABELS, Settings, ViewMode, default_custom_color,
     indent_width_from_index, indent_width_index, parse_color, sanitize_indent_width,
@@ -39,6 +40,12 @@ macro_rules! connect_preferences_handlers {
         $widgets.preview_row.connect_active_notify(move |row| {
             s.input(PrefsMsg::PreviewCustom(row.is_active()));
         });
+        let s = $sender.clone();
+        $widgets
+            .font_row
+            .connect_enable_expansion_notify(move |row| {
+                s.input(PrefsMsg::FontCustom(row.enables_expansion()));
+            });
         let s = $sender.clone();
         $widgets.sync_row.connect_active_notify(move |row| {
             s.input(PrefsMsg::SyncScroll(row.is_active()));
@@ -95,6 +102,8 @@ pub enum PrefsMsg {
     EditorColor(gdk::RGBA),
     PreviewCustom(bool),
     PreviewColor(gdk::RGBA),
+    FontCustom(bool),
+    FontName(String),
 }
 
 // Color parsing in custom settings
@@ -102,6 +111,40 @@ fn color_or_default(css: Option<&str>, default: &str) -> gdk::RGBA {
     css.and_then(parse_color)
         .or_else(|| parse_color(default))
         .unwrap_or(gdk::RGBA::WHITE)
+}
+
+// Add the font picker row inside the "Custom Font" expander
+fn add_font_picker(
+    expander: &adw::ExpanderRow,
+    current: Option<&str>,
+    sender: &ComponentSender<Preferences>,
+) {
+    // Show the system font in place of one that is not installed
+    let installed = fonts::installed_families(&expander.pango_context());
+    let missing = fonts::missing_font(current, &installed);
+    let shown = if missing.is_some() { None } else { current };
+
+    let s = sender.clone();
+    let button = fonts::font_button(shown, move |name| s.input(PrefsMsg::FontName(name)));
+    let row = adw::ActionRow::builder()
+        .title("Font")
+        .use_markup(false)
+        .activatable_widget(&button)
+        .build();
+
+    // Name the missing font until another one is picked
+    if let Some(name) = missing {
+        row.set_subtitle(&format!("{name} is not installed"));
+        let weak_row = row.downgrade();
+        button.connect_font_desc_notify(move |_| {
+            if let Some(row) = weak_row.upgrade() {
+                row.set_subtitle("");
+            }
+        });
+    }
+
+    row.add_suffix(&button);
+    expander.add_row(&row);
 }
 
 // The decision table of the dialog: current state + message in, next state out
@@ -115,6 +158,8 @@ fn apply(current: &Settings, msg: PrefsMsg, default_color: &str) -> Settings {
         PrefsMsg::FormatToolbar(on) => next.format_toolbar = on,
         PrefsMsg::IndentSpaces(on) => next.indent_spaces = on,
         PrefsMsg::IndentWidth(width) => next.indent_width = sanitize_indent_width(width),
+        PrefsMsg::FontCustom(on) => next.font.set_custom(on, &fonts::system_monospace_font()),
+        PrefsMsg::FontName(name) => next.font.set_name(name),
         PrefsMsg::ViewMode(mode) => next.view_mode = mode,
         PrefsMsg::Scheme(scheme) => next.color_scheme = scheme,
         PrefsMsg::EditorCustom(on) => next.editor_background.set_enabled(on, default_color),
@@ -216,6 +261,14 @@ impl SimpleComponent for Preferences {
                             ),
                         },
                     },
+
+                    #[name = "font_row"]
+                    add = &adw::ExpanderRow {
+                        set_title: "Custom Font",
+                        set_show_enable_switch: true,
+                        #[watch]
+                        set_enable_expansion: model.settings.font.custom,
+                    },
                 },
 
                 add = &adw::PreferencesGroup {
@@ -261,6 +314,12 @@ impl SimpleComponent for Preferences {
     ) -> ComponentParts<Self> {
         let model = Preferences { settings };
         let widgets = view_output!();
+
+        add_font_picker(
+            &widgets.font_row,
+            model.settings.font.name.as_deref(),
+            &sender,
+        );
 
         // Connect handlers after the initial state has been set
         connect_preferences_handlers!(widgets, sender);

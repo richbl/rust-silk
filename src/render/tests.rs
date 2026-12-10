@@ -287,3 +287,38 @@ fn shell_rejects_css_injection_via_background() {
     assert!(!html.contains("display: none"), "got: {html}");
     assert!(html.contains("background: Canvas; color: CanvasText;"));
 }
+
+// -------------------------------------------------------------------------
+// with_font
+// -------------------------------------------------------------------------
+
+#[test]
+fn shell_is_unchanged_with_the_system_font() {
+    let shell = shell_html(ColorScheme::System, None);
+    assert_eq!(with_font(shell.clone(), None), shell);
+}
+
+#[test]
+fn custom_font_is_added_inside_the_head() {
+    let html = with_font(
+        shell_html(ColorScheme::System, None),
+        Some("font-family: serif;"),
+    );
+    let font = html.find("body { font-family: serif; }");
+
+    assert!(font.is_some());
+    assert!(font < html.find("</head>"));
+}
+
+#[test]
+fn custom_font_size_is_not_overridden_for_printing() {
+    let html = with_font(
+        shell_html(ColorScheme::System, None),
+        Some("font-size: 24pt;"),
+    );
+    let added = html.rsplit("<style>").next().unwrap_or_default();
+
+    assert!(added.contains("body { font-size: 24pt; }"));
+    assert!(added.contains("pre { font-size: 0.8em; }"));
+    assert!(!added.contains("10pt"));
+}
