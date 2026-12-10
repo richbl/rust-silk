@@ -40,6 +40,7 @@ fn welcome_text() -> String {
         - In **Preferences**\n  \
         - Set synchronized window scrolling\n  \
         - Choose color schemes and customize background colors\n  \
+        - Choose a custom font to display in the editor and preview windows\n  \
         - Show/hide line numbers in the editor\n  \
         - Set global tabbing/indenting behaviors\n  \
         - Show/hide the formatting toolbar in the editor\n\n\
@@ -200,7 +201,7 @@ mod tests {
         );
         assert!(html.contains(&format!("<h3>{ABOUT}</h3>")), "got: {html}");
         assert!(html.contains("<strong>Preferences</strong>"), "got: {html}");
-        assert_eq!(html.matches("<li>").count(), 12, "got: {html}");
+        assert_eq!(html.matches("<li>").count(), 13, "got: {html}");
     }
 
     #[test]
