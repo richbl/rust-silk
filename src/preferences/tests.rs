@@ -1,6 +1,7 @@
 //! Tests for the pure logic behind the Preferences dialog
 
 use super::*;
+use crate::fonts::FontPreference;
 use crate::settings::PaneBackground;
 use crate::settings::WindowSettings;
 
@@ -326,6 +327,7 @@ fn apply_sync_replaces_all_settings() {
         color_scheme: ColorScheme::Light,
         editor_background: PaneBackground::on("#abcdef"),
         preview_background: PaneBackground::on("#fedcba"),
+        font: FontPreference::default(),
         sync_scroll: true,
         line_numbers: true,
         format_toolbar: false,
@@ -396,4 +398,30 @@ fn apply_color_while_off_leaves_remembered_color_untouched() {
         apply(&current, PrefsMsg::EditorColor(picked), DEFAULT),
         current
     );
+}
+
+// -------------------------------------------------------------------------
+// custom font
+// -------------------------------------------------------------------------
+
+#[test]
+fn font_toggle_remembers_the_chosen_font() {
+    let step = |s: &Settings, msg| apply(s, msg, DEFAULT);
+
+    let on = step(&Settings::default(), PrefsMsg::FontCustom(true));
+    let chosen = step(&on, PrefsMsg::FontName("Serif 14".to_owned()));
+    let off = step(&chosen, PrefsMsg::FontCustom(false));
+
+    assert!(!off.font.custom);
+    assert_eq!(off.font.name.as_deref(), Some("Serif 14"));
+}
+
+#[test]
+fn font_name_is_ignored_while_custom_font_is_off() {
+    let next = apply(
+        &Settings::default(),
+        PrefsMsg::FontName("Serif 14".to_owned()),
+        DEFAULT,
+    );
+    assert_eq!(next, Settings::default());
 }

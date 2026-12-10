@@ -6,6 +6,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::constants::{DEFAULT_HEIGHT, DEFAULT_WIDTH};
+use crate::fonts::FontPreference;
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -41,6 +42,7 @@ fn default_values() {
             indent_width: 4,
             editor_background: PaneBackground::default(),
             preview_background: PaneBackground::default(),
+            font: FontPreference::default(),
             window: WindowSettings::default(),
         }
     );
@@ -66,6 +68,10 @@ fn toml_round_trip_fully_populated() -> TestResult {
         color_scheme: ColorScheme::Dark,
         editor_background: PaneBackground::on("rgb(10,20,30)"),
         preview_background: PaneBackground::on("#abcdef"),
+        font: FontPreference {
+            custom: true,
+            name: Some("Example Mono 12".to_owned()),
+        },
         sync_scroll: true,
         line_numbers: false,
         format_toolbar: false,
@@ -225,6 +231,7 @@ fn to_config_text_is_valid_toml_that_round_trips() -> TestResult {
         color_scheme: ColorScheme::Light,
         editor_background: PaneBackground::on("#123456"),
         preview_background: PaneBackground::default(),
+        font: FontPreference::default(),
         sync_scroll: true,
         line_numbers: true,
         format_toolbar: false,
@@ -352,6 +359,7 @@ fn save_then_load_round_trips() -> TestResult {
         color_scheme: ColorScheme::Dark,
         editor_background: PaneBackground::on("rgb(1,2,3)"),
         preview_background: PaneBackground::on("#fedcba"),
+        font: FontPreference::default(),
         sync_scroll: true,
         line_numbers: false,
         format_toolbar: false,
@@ -491,5 +499,15 @@ fn concurrent_saves_produce_valid_toml() -> TestResult {
         parsed.color_scheme
     );
 
+    Ok(())
+}
+
+#[test]
+fn font_is_saved_in_its_own_table() -> TestResult {
+    let mut settings = Settings::default();
+    settings.font.set_custom(true, "Monospace 11");
+
+    let text = settings.to_config_text()?;
+    assert!(text.contains("[font]\ncustom = true\nname = \"Monospace 11\""));
     Ok(())
 }

@@ -2,6 +2,7 @@
 
 mod app;
 mod constants;
+mod fonts;
 mod installer;
 mod preferences;
 mod render;

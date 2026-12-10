@@ -76,6 +76,8 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * Quickly toggle through light/dark theme options or follow your system's color theme
 * **Custom Backgrounds**
   * Set custom color backgrounds for both the editor and preview windows
+* **Custom Fonts**
+  * Set custom fonts for both the editor and preview windows
 * **Silk Remembers Your Configuration**
   * Window size, maximized and fullscreen state, and application preferences persist between sessions
 * **Safe, Sandboxed Preview Window**
@@ -231,6 +233,8 @@ A `•` before the file name in the title bar means the document has unsaved cha
   * `Light`, `Dark`, or `Follow System`
 * **Editor Background** and **Preview Background**
   * Switch to a custom background color for each display window
+* **Custom Fonts**
+  * Switch to a custom font for each display window
 * **Line Numbering**
   * A toggle option to hide/display line numbers in the editor window
 * **Formatting Toolbar**
@@ -281,6 +285,8 @@ which is normally `~/.config/silk/config.toml`. **Silk** creates this configurat
 | `indent_width` | `2`, `4` (default) or `8` | Indent width in spaces. Other values are reset to `4` |
 | `editor_background` | a color string | Custom editor background color |
 | `preview_background` | a color string | Custom preview background color |
+| `[font]` custom | `true` or `false` | Enable the use of a custom font |
+| `[font]` name | a font name string | Custom font name |
 | `[window]` `width`, `height` | integers (pixels) | Window size. Defaults to 1200 × 800 |
 | `[window]` `maximized`, `fullscreened` | `true` or `false` | Window state |
 
@@ -292,7 +298,7 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.8.0
+# v0.9.0
 
 view_mode = "both"
 color_scheme = "light"
@@ -310,20 +316,26 @@ color = "rgb(133,180,147)"
 enabled = true
 color = "rgb(177,146,120)"
 
+[font]
+custom = true
+name = "Asap 14"
+
 [window]
-width = 1585
-height = 970
-maximized = false
+width = 1743
+height = 1048
+maximized = true
 fullscreened = false
+
 ```
 
 ## Roadmap
 
 While the intent of the project is to remain minimal, here are some ideas about possible additional features:
 
-* [ ] Flatpak packaging
-* [ ] Recent files list
-* [ ] Export to HTML and PDF (printing available)
+* Flatpak packaging?
+* Recent files list?
+* Export to HTML and PDF?
+  * Document printing (i.e., PDF export) available in v0.7.0+
 
 What else should **Silk** do?
 
