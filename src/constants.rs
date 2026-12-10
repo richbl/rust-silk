@@ -23,4 +23,4 @@ pub const UNTITLED_DOCUMENT: &str = "Untitled Document";
 pub const DEFAULT_WIDTH: i32 = 1400;
 
 /// Default window height in pixels
-pub const DEFAULT_HEIGHT: i32 = 900;
+pub const DEFAULT_HEIGHT: i32 = 960;
