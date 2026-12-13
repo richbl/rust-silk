@@ -42,7 +42,8 @@ jobs:
         with:
           manifest-path: build-aux/flatpak/io.github.richbl.rust-silk.yml
           bundle: silk-x86_64.flatpak
-          artifact-name: silk-x86_64          
+          artifact-name: silk-x86_64
+          branch: stable
 
   publish:
     if: github.event_name == 'release'
