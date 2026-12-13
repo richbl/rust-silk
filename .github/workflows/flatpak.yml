@@ -15,12 +15,12 @@ jobs:
     env:
       TOOLS_REF: 9d86d336a39b9af38b86f114b6ce5820fe260f91
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Generate offline crate sources from Cargo.lock
         run: |
           curl -sSfLo /tmp/gen.py "https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/$TOOLS_REF/cargo/flatpak-cargo-generator.py"
           pipx run /tmp/gen.py Cargo.lock -o cargo-sources.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: cargo-sources
           path: cargo-sources.json
@@ -32,12 +32,12 @@ jobs:
       image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
       options: --privileged
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: cargo-sources
           path: build-aux/flatpak
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3
         with:
           manifest-path: build-aux/flatpak/io.github.richbl.rust-silk.yml
           bundle: silk-x86_64.flatpak
@@ -49,7 +49,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           pattern: silk-*
           merge-multiple: true
