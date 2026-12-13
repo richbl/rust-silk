@@ -206,3 +206,12 @@ fn uninstall_removes_files_and_is_idempotent() {
     let second = uninstall_from(&paths).unwrap();
     assert!(second.iter().all(|(_, removed)| !*removed));
 }
+
+#[test]
+fn installing_is_refused_only_when_the_sandbox_marker_exists() {
+    let dir = tempfile::tempdir().unwrap();
+    let marker = dir.path().join(".flatpak-info");
+    assert!(ensure_not_sandboxed(&marker).is_ok());
+    std::fs::write(&marker, "").unwrap();
+    assert!(ensure_not_sandboxed(&marker).is_err());
+}

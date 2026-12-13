@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="/io/github/richbl/Silk">
-    <file alias="icons/scalable/apps/io.github.richbl.Silk.svg">silk.svg</file>
+    <file alias="icons/scalable/apps/io.github.richbl.rust-silk.svg">silk.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-text-bold-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-text-italic-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/silk-text-strikethrough-symbolic.svg</file>

@@ -1,0 +1,59 @@
+name: Flatpak
+
+on:
+  release:
+    types: [published]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sources:
+    runs-on: ubuntu-latest
+    env:
+      TOOLS_REF: 9d86d336a39b9af38b86f114b6ce5820fe260f91
+    steps:
+      - uses: actions/checkout@v6
+      - name: Generate offline crate sources from Cargo.lock
+        run: |
+          curl -sSfLo /tmp/gen.py "https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/$TOOLS_REF/cargo/flatpak-cargo-generator.py"
+          pipx run /tmp/gen.py Cargo.lock -o cargo-sources.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cargo-sources
+          path: cargo-sources.json
+
+  build:
+    needs: sources
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: cargo-sources
+          path: build-aux/flatpak
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: build-aux/flatpak/io.github.richbl.rust-silk.yml
+          bundle: silk-x86_64.flatpak
+
+  publish:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: silk-*
+          merge-multiple: true
+      - run: gh release upload "$TAG" silk-x86_64.flatpak --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
