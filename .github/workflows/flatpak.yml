@@ -24,6 +24,7 @@ jobs:
         with:
           name: cargo-sources
           path: cargo-sources.json
+          retention-days: 1
 
   build:
     needs: sources
@@ -41,6 +42,7 @@ jobs:
         with:
           manifest-path: build-aux/flatpak/io.github.richbl.rust-silk.yml
           bundle: silk-x86_64.flatpak
+          artifact-name: silk-x86_64          
 
   publish:
     if: github.event_name == 'release'
@@ -53,7 +55,7 @@ jobs:
         with:
           pattern: silk-*
           merge-multiple: true
-      - run: gh release upload "$TAG" silk-x86_64.flatpak --repo "$GITHUB_REPOSITORY"
+      - run: gh release upload "$TAG" ./*.flatpak --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
