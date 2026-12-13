@@ -8,7 +8,7 @@ pub const APP_NAME: &str = "Silk";
 pub const ABOUT: &str = "A minimal Markdown editor for GNOME";
 
 /// The application ID used for GTK/GLib registration
-pub const APP_ID: &str = "io.github.richbl.Silk";
+pub const APP_ID: &str = "io.github.richbl.rust-silk";
 
 /// The application version string (derived from `Cargo.toml`)
 pub const APP_VER: &str = concat!("v", env!("CARGO_PKG_VERSION"));

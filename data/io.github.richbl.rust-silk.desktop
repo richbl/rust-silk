@@ -2,8 +2,8 @@
 Type=Application
 Name=Silk
 Comment=A minimal Markdown editor for GNOME
-Exec=silk-markdown-editor %U
-Icon=io.github.richbl.Silk
+Exec=silk-markdown-editor %u
+Icon=io.github.richbl.rust-silk
 Terminal=false
 StartupNotify=true
 Categories=GNOME;GTK;Utility;TextEditor;

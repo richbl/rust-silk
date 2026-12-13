@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The `.desktop` template; its `Exec=` line is rewritten at install time
-const DESKTOP_TEMPLATE: &str = include_str!("../data/io.github.richbl.Silk.desktop");
+const DESKTOP_TEMPLATE: &str = include_str!("../data/io.github.richbl.rust-silk.desktop");
 
 /// The application icon
 const ICON: &[u8] = include_bytes!("../data/silk.svg");
@@ -55,8 +55,8 @@ fn help_text() -> String {
           FILE             Markdown file to open on startup\n\n\
         {ANSI_UNDERLINE_ON}Options:{ANSI_UNDERLINE_OFF}\n\
           -h, --help       Print this help and exit\n\
-          -i, --install    Install {APP_NAME} for the current user\n\
-          -u, --uninstall  Remove {APP_NAME} for the current user\n"
+          -i, --install    Install {APP_NAME} for the current user (not available for Flatpak)\n\
+          -u, --uninstall  Remove {APP_NAME} for the current user (not available for Flatpak)\n"
     )
 }
 
@@ -378,11 +378,26 @@ fn print_plan(action: &str, paths: &Paths) {
     println!();
 }
 
+// Flatpak creates this file at the root of every sandbox
+const FLATPAK_INFO: &str = "/.flatpak-info";
+
+// Inside a Flatpak, installing and removing the app is Flatpak's job: a copied binary would
+// link against the runtime's libraries and would not work on the host
+fn ensure_not_sandboxed(marker: &Path) -> Result<()> {
+    if marker.exists() {
+        bail!("not available in the Flatpak build; use `flatpak install` or `flatpak uninstall`");
+    }
+
+    Ok(())
+}
+
 /// Install Silk for the current user
 ///
 /// # Errors
-/// Returns an error if paths cannot be resolved or a file cannot be written
+/// Returns an error when run inside a Flatpak, if paths cannot be resolved or a file cannot be
+/// written
 pub fn install() -> Result<()> {
+    ensure_not_sandboxed(Path::new(FLATPAK_INFO))?;
     let paths = Paths::from_env()?;
     let executable_src = std::env::current_exe()
         .and_then(fs::canonicalize)
@@ -409,8 +424,10 @@ pub fn install() -> Result<()> {
 /// left untouched
 ///
 /// # Errors
-/// Returns an error if paths cannot be resolved or a file cannot be removed
+/// Returns an error when run inside a Flatpak, if paths cannot be resolved or a file cannot be
+/// removed
 pub fn uninstall() -> Result<()> {
+    ensure_not_sandboxed(Path::new(FLATPAK_INFO))?;
     let paths = Paths::from_env()?;
 
     print_plan("Uninstalling", &paths);

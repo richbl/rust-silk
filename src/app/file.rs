@@ -130,6 +130,9 @@ impl App {
 
         glib::spawn_future_local(async move {
             match dialog.open_future(Some(&window)).await {
+                Ok(file) if is_portal_file(&file, &glib::user_runtime_dir()) => {
+                    sender.input(Msg::Toast(PORTAL_IMAGE_MESSAGE.into()));
+                }
                 Ok(file) => sender.input(Msg::ImageChosen(file)),
                 Err(e) => report_dialog_error(&sender, &e, "Could not choose image"),
             }
@@ -178,6 +181,16 @@ impl App {
             }
         });
     }
+}
+
+const PORTAL_IMAGE_MESSAGE: &str =
+    "Silk can’t link to that image: the sandbox can’t access its folder";
+
+// Is `file` a temporary stand-in from the document portal? Its path must never be written into a
+// document, because it means nothing outside the sandbox
+fn is_portal_file(file: &gio::File, runtime_dir: &Path) -> bool {
+    file.path()
+        .is_some_and(|path| path.starts_with(runtime_dir.join("doc")))
 }
 
 // Create a file dialog filtered for Markdown files
@@ -372,6 +385,15 @@ mod tests {
         let document = gio::File::for_path("/home/u/docs/notes.md");
         let image = gio::File::for_path("/mnt/disk/a.png");
         assert_eq!(image_reference(Some(&document), &image), "/mnt/disk/a.png");
+    }
+
+    #[test]
+    fn document_portal_files_are_recognized() {
+        let runtime = Path::new("/run/user/1000");
+        let portal = gio::File::for_path("/run/user/1000/doc/1a2b/a.png");
+        let local = gio::File::for_path("/home/u/pics/a.png");
+        assert!(is_portal_file(&portal, runtime));
+        assert!(!is_portal_file(&local, runtime));
     }
 
     #[test]
