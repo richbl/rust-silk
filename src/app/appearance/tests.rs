@@ -204,8 +204,19 @@ fn editor_css_targets_the_editor_and_is_well_formed() {
 // Selection colors
 // ---------------------------------------------------------------------
 
+// helper for generating a gray color
 fn gray(level: f32) -> gdk::RGBA {
     gdk::RGBA::new(level, level, level, 1.0)
+}
+
+// helper for testing gutter scheme XML generation
+fn for_gutter_scheme_case(mut check: impl FnMut(&str, &gdk::RGBA, &gdk::RGBA)) {
+    for (background, foreground, dark) in
+        [(gray(1.0), gray(0.0), false), (gray(0.1), gray(1.0), true)]
+    {
+        let xml = gutter_scheme_xml(&background, &foreground, dark);
+        check(&xml, &background, &foreground);
+    }
 }
 
 #[test]
@@ -219,18 +230,15 @@ fn mix_color_interpolates_between_its_endpoints() {
 
 #[test]
 fn gutter_scheme_defines_selection_styles_that_differ_from_the_background() {
-    for (background, foreground, dark) in
-        [(gray(1.0), gray(0.0), false), (gray(0.1), gray(1.0), true)]
-    {
-        let xml = gutter_scheme_xml(&background, &foreground, dark);
-        let selection = color_to_hex(&mix_color(&background, &foreground, SELECTION_MIX));
+    for_gutter_scheme_case(|xml, background, foreground| {
+        let selection = color_to_hex(&mix_color(background, foreground, SELECTION_MIX));
 
         assert!(xml.contains(r#"name="selection""#));
         assert!(xml.contains(r#"name="selection-unfocused""#));
         assert!(xml.contains(r#"name="search-match""#));
         assert!(xml.contains(&selection));
-        assert_ne!(selection, color_to_hex(&background));
-    }
+        assert_ne!(selection, color_to_hex(background));
+    });
 }
 
 // ---------------------------------------------------------------------
@@ -347,16 +355,12 @@ fn custom_font_adds_an_editor_rule() {
 
 #[test]
 fn gutter_scheme_defines_cursor_color() {
-    for (background, foreground, dark) in
-        [(gray(1.0), gray(0.0), false), (gray(0.1), gray(1.0), true)]
-    {
-        let xml = gutter_scheme_xml(&background, &foreground, dark);
-
+    for_gutter_scheme_case(|xml, _, foreground| {
         let expected = format!(
             "name=\"cursor\"\n        foreground=\"{}\"",
-            color_to_hex(&foreground),
+            color_to_hex(foreground),
         );
 
         assert!(xml.contains(&expected), "got: {xml}");
-    }
+    });
 }
