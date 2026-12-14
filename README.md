@@ -22,7 +22,7 @@
 
 Lightweight. Quick and simple. Done.
 
-I originally had planned to call this project **My Own Minimal Markdown Editor**, or **MOMME** and then discovered that "momme" is a unit of measure for... silk (read more here about [momme](https://en.wikipedia.org/wiki/Units_of_textile_measurement#Momme)). Hence the odd but relevant origin of the **Silk** project name.
+I originally had planned to call this project **My Own Minimal Markdown Editor**, or **MOMME** and then discovered that "momme" is _a unit of measure for... silk_ (read more here about [momme](https://en.wikipedia.org/wiki/Units_of_textile_measurement#Momme)). Hence the odd but relevant origin of the **Silk** project name.
 
 ### Motivation
 
@@ -68,8 +68,6 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * Find and replace text in the editor with match highlighting and counter. Options for case, whole words and regular expressions (regex)
 * **Printing**
   * Print your rendered Markdown document via the `Print...` menu
-* **Images**
-  * Insert an image from the formatting toolbar: choose an external file or enter an address using Markdown syntax
 * **List Continuation**
   * Pressing `Enter` in a list item or block quote continues it on the next line (numbers count up, new tasks start unchecked); `Enter` on an empty item ends the list. `Shift`+`Enter` always inserts a plain newline
 * **Light, Dark or System Color Themes**
@@ -84,6 +82,11 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * Scripts, remote stylesheets, frames and network access are blocked inside the preview window in compliance with [Content-Security-Policy (CSP)](https://en.wikipedia.org/wiki/Content_Security_Policy) standards
 
 ## Installation
+
+There are two ways to install **Silk**:
+
+* Installing the native **Silk** binary application
+* Installing the **Silk** Flatpak bundle
 
 ### Installing the Silk Application
 
@@ -120,8 +123,7 @@ Each GitHub release also includes a Flatpak bundle (`silk-x86_64.flatpak`).
 To install the **Silk** Flatpak:
 
 ```text
-flatpak install --user ./silk-x86_64.flatpak
-flatpak run io.github.richbl.rust-silk
+flatpak install --user silk-x86_64.flatpak
 ```
 
 To remove the Flatpak (add `--delete-data` to also remove its settings):
@@ -200,7 +202,7 @@ cargo clippy --all-features
 
 #### Building the Flatpak
 
-A Flatpak can also be built and installed from a clone of the repository. It is compiled inside the [Flatpak GNOME SDK](https://developer.gnome.org/documentation/introduction/flatpak.html), so the Rust toolchain and development libraries listed above are **not required**.
+A Flatpak can also be built and installed from a clone of the repository. It's compiled inside the [Flatpak GNOME SDK](https://developer.gnome.org/documentation/introduction/flatpak.html), so the Rust toolchain and development libraries listed above are **not required**.
 
 Instead, building the **Silk** Flatpak requires:
 
@@ -344,7 +346,7 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.10.0
+# v0.11.0
 
 view_mode = "both"
 color_scheme = "light"
@@ -378,7 +380,7 @@ fullscreened = false
 
 ### It's a Minimal Markdown Editor
 
-**Silk** is simple. It's an editor window and a preview window for managing Markdown documents, and some options to customize the application.
+**Silk** is simple. It's an editor window and a preview window for managing Markdown documents, and various options to customize the application and Markdown editing/viewing experience.
 
 ### Under the Covers
 
@@ -404,7 +406,6 @@ flowchart LR
 While the intent of the project is to remain minimal, here are some ideas about possible additional features:
 
 * Spell checker?
-* Insert Markdown table?
 * Recent files list?
 * Flatpak packaging?
   * A local Flatpak is available in v0.10.0+

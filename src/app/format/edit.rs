@@ -12,6 +12,7 @@ mod line;
 mod link;
 mod list;
 mod quote;
+mod table;
 
 /// A formatting command available from the toolbar and keyboard shortcuts
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,6 +109,20 @@ pub fn apply(kind: FormatKind, text: &str, selection: (usize, usize), indent: In
         FormatKind::Link => link::insert(&chars, start, end),
         FormatKind::Image => image::insert_address(&chars, start, end),
     }
+}
+
+/// Insert a Markdown table, with `rows` data rows and `columns` columns. The first header
+/// placeholder is selected so the user can immediately replace it
+pub(super) fn insert_table(
+    text: &str,
+    selection: (usize, usize),
+    rows: usize,
+    columns: usize,
+) -> Edit {
+    let chars: Vec<char> = text.chars().collect();
+    let (start, end) = bounds(chars.len(), selection);
+
+    table::insert(&chars, start, end, rows, columns)
 }
 
 /// Insert an image from a file path: `![alt](path)`, with the alt text selected for editing

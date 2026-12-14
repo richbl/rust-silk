@@ -220,7 +220,7 @@ impl SimpleComponent for App {
         let (view_popover, controls) = view_menu::build_view_popover(&sender, &settings);
         let editor_vert_adj = scroll::build_editor_adjustment(&sender);
         format::register_icons();
-        let format_bar = format::build_format_toolbar();
+        let format_bar = format::build_format_toolbar(&buffer, &editor_view);
         let preferences = Preferences::builder()
             .launch(settings.clone())
             .forward(sender.input_sender(), Msg::SettingsChanged);
