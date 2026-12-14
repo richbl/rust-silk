@@ -8,8 +8,10 @@ mod edit;
 use super::App;
 pub use edit::FormatKind;
 
-use edit::{Edit, IndentStyle, apply, continue_line, image_from_path};
+use edit::{Edit, IndentStyle, apply, continue_line, image_from_path, insert_table};
 use relm4::gtk::{self, gdk, gio, glib, prelude::*};
+use std::cell::Cell;
+use std::rc::Rc;
 
 /// Register the custom bundled toolbar icons with the icon theme
 pub(super) fn register_icons() {
@@ -89,7 +91,10 @@ impl FormatKind {
 
 /// Build the formatting toolbar: icon buttons wired to `win.format-*` actions, with a separator
 /// between groups. Buttons never take focus on click, so the editor keeps its selection and cursor
-pub(super) fn build_format_toolbar() -> gtk::Box {
+pub(super) fn build_format_toolbar(
+    buffer: &sourceview5::Buffer,
+    view: &sourceview5::View,
+) -> gtk::Box {
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     bar.add_css_class("toolbar");
     // Colored to match the editor background (see `format_bar_css_text` in `appearance.rs`)
@@ -119,10 +124,148 @@ pub(super) fn build_format_toolbar() -> gtk::Box {
             buttons.append(&button);
         }
 
+        if index == 2 {
+            buttons.append(&table_menu_button(buffer, view));
+        }
+
         bar.append(&buttons);
     }
 
     bar
+}
+
+// The table button opens a popover anchored to the toolbar
+fn table_menu_button(buffer: &sourceview5::Buffer, view: &sourceview5::View) -> gtk::MenuButton {
+    let columns = dimension_spin(2.0, 10.0);
+    let rows = dimension_spin(2.0, 20.0);
+    let popover = gtk::Popover::builder()
+        .child(&table_menu_content(&columns, &rows))
+        .position(gtk::PositionType::Bottom)
+        .build();
+
+    connect_table_actions(buffer, view, &popover, &columns, &rows);
+
+    gtk::MenuButton::builder()
+        .icon_name("silk-insert-table-symbolic")
+        .tooltip_text("Insert Table")
+        .popover(&popover)
+        .focus_on_click(false)
+        .css_classes(["flat"])
+        .build()
+}
+
+// The popover content is a vertical box with a heading, two labeled spin buttons, and action
+// buttons
+fn table_menu_content(columns: &gtk::SpinButton, rows: &gtk::SpinButton) -> gtk::Box {
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    content.set_margin_top(12);
+    content.set_margin_bottom(12);
+    content.set_margin_start(12);
+    content.set_margin_end(12);
+    content.append(
+        &gtk::Label::builder()
+            .label("Insert Table")
+            .xalign(0.0)
+            .css_classes(["heading"])
+            .build(),
+    );
+    content.append(&dimension_row("Columns", columns));
+    content.append(&dimension_row("Data rows", rows));
+
+    let cancel = gtk::Button::with_label("Cancel");
+    cancel.add_css_class("flat");
+    let insert = gtk::Button::with_label("Insert");
+    insert.add_css_class("suggested-action");
+
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    actions.set_halign(gtk::Align::End);
+    actions.append(&cancel);
+    actions.append(&insert);
+    content.append(&actions);
+
+    content
+}
+
+// The popover is built in `table_menu_content`, but we need to find the buttons again to connect
+// them
+fn table_action_buttons(popover: &gtk::Popover) -> Option<(gtk::Button, gtk::Button)> {
+    let content = popover.child()?.downcast::<gtk::Box>().ok()?;
+    let actions = content.last_child()?.downcast::<gtk::Box>().ok()?;
+    let cancel = actions.first_child()?.downcast::<gtk::Button>().ok()?;
+    let insert = actions.last_child()?.downcast::<gtk::Button>().ok()?;
+    Some((cancel, insert))
+}
+
+// Connect the popover buttons to the editor: cancel closes the popover, insert applies a table
+// edit
+fn connect_table_actions(
+    buffer: &sourceview5::Buffer,
+    view: &sourceview5::View,
+    popover: &gtk::Popover,
+    columns: &gtk::SpinButton,
+    rows: &gtk::SpinButton,
+) {
+    let Some((cancel, insert)) = table_action_buttons(popover) else {
+        return;
+    };
+
+    let insertion = Rc::new(Cell::new(selection_offsets(buffer)));
+
+    popover.connect_show({
+        let buffer = buffer.clone();
+        let insertion = insertion.clone();
+        move |_| insertion.set(selection_offsets(&buffer))
+    });
+
+    cancel.connect_clicked({
+        let popover = popover.clone();
+        move |_| popover.popdown()
+    });
+
+    insert.connect_clicked({
+        let (buffer, view, popover, insertion) = (
+            buffer.clone(),
+            view.clone(),
+            popover.clone(),
+            insertion.clone(),
+        );
+        let columns = columns.clone();
+        let rows = rows.clone();
+        move |_| {
+            let start = buffer.start_iter();
+            let end = buffer.end_iter();
+            let text = buffer.text(&start, &end, false).to_string();
+            let edit = insert_table(
+                &text,
+                insertion.get(),
+                usize::try_from(rows.value_as_int()).unwrap_or(2),
+                usize::try_from(columns.value_as_int()).unwrap_or(2),
+            );
+            apply_edit(&buffer, &edit);
+            popover.popdown();
+            view.grab_focus();
+        }
+    });
+}
+
+// A spin button for table dimensions: integer values from 1 to the given maximum
+fn dimension_spin(default: f64, maximum: f64) -> gtk::SpinButton {
+    let spin = gtk::SpinButton::with_range(1.0, maximum, 1.0);
+    spin.set_digits(0);
+    spin.set_numeric(true);
+    spin.set_value(default);
+    spin
+}
+
+// A horizontal row with a label and a spin button, for table dimensions
+fn dimension_row(label: &str, spin: &gtk::SpinButton) -> gtk::Box {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 18);
+    let label = gtk::Label::new(Some(label));
+    label.set_xalign(0.0);
+    label.set_hexpand(true);
+    row.append(&label);
+    row.append(spin);
+    row
 }
 
 // The image button is a menu: choose an image file, or type in an address
