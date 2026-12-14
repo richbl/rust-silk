@@ -62,7 +62,10 @@ fn editor_css_text(background: Option<&str>, dark: bool) -> String {
 // The editor font rule, or nothing so that the system monospace font applies
 fn font_css_text(font: Option<&pango::FontDescription>) -> String {
     font.map_or_else(String::new, |font| {
-        format!("textview.silk-editor {{ {} }}", fonts::css_declarations(font))
+        format!(
+            "textview.silk-editor {{ {} }}",
+            fonts::css_declarations(font)
+        )
     })
 }
 
@@ -331,8 +334,12 @@ fn format_gutter_header(palette: &GutterSchemePalette) -> String {
     <style
         name="text"
         foreground="{}"
-        background="{}"/>"#,
-        palette.editor_foreground, palette.editor_background,
+        background="{}"/>
+
+    <style
+        name="cursor"
+        foreground="{}"/>"#,
+        palette.editor_foreground, palette.editor_background, palette.editor_foreground,
     )
 }
 

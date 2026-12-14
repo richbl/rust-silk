@@ -344,3 +344,19 @@ fn custom_font_adds_an_editor_rule() {
     assert!(css.starts_with("textview.silk-editor { font-family: serif;"));
     assert!(css.ends_with("font-size: 14pt; }"));
 }
+
+#[test]
+fn gutter_scheme_defines_cursor_color() {
+    for (background, foreground, dark) in
+        [(gray(1.0), gray(0.0), false), (gray(0.1), gray(1.0), true)]
+    {
+        let xml = gutter_scheme_xml(&background, &foreground, dark);
+
+        let expected = format!(
+            "name=\"cursor\"\n        foreground=\"{}\"",
+            color_to_hex(&foreground),
+        );
+
+        assert!(xml.contains(&expected), "got: {xml}");
+    }
+}
