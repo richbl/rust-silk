@@ -3,6 +3,7 @@
 //! The find bar is a `gtk::SearchBar` shown above the editor. `SearchContext` does the matching,
 //! highlighting, counting and replacing; this module is the widgets and the glue around it
 
+use super::window::clip_horizontally;
 use relm4::gtk::{self, prelude::*};
 use relm4::prelude::*;
 use sourceview5::prelude::*;
@@ -41,8 +42,8 @@ impl Search {
         &self.bar
     }
 
-    // Open the bar, seeded with a single-line selection, ready to type
     fn show(&self, replace: bool) {
+        let was_open = self.bar.is_search_mode();
         let buffer = self.context.buffer();
 
         if let Some((start, end)) = buffer.selection_bounds() {
@@ -54,11 +55,26 @@ impl Search {
 
         if replace {
             self.replace_toggle.set_active(true);
+        } else if !was_open {
+            self.replace_toggle.set_active(false);
         }
 
         self.bar.set_search_mode(true);
         self.entry.grab_focus();
         self.entry.select_region(0, -1);
+    }
+
+    // Toggle the bar: close it if it's already open, otherwise open it. Replace (Ctrl+H) closes
+    // only if the replace row is already showing, so Ctrl+H on an open find-only bar adds the
+    // replace row instead of dismissing the bar
+    fn toggle(&self, replace: bool) {
+        let replace_showing = self.replace_toggle.is_active();
+
+        if self.bar.is_search_mode() && (!replace || replace_showing) {
+            self.bar.set_search_mode(false);
+        } else {
+            self.show(replace);
+        }
     }
 
     // Jump to the next or previous match, or open the bar if there is nothing to search for yet
@@ -121,12 +137,17 @@ impl SearchWidgets {
             .placeholder_text("Search")
             .width_chars(8)
             .build();
+
         let status = gtk::Label::builder()
             .css_classes(["dim-label", "numeric"])
             .xalign(1.0)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
+            .max_width_chars(18) // fits "Invalid expression" at natural size
             .build();
+
         let previous = icon_button("go-up-symbolic", "Previous Match (Shift+F3)");
         let next = icon_button("go-down-symbolic", "Next Match (F3)");
+
         let replace_toggle = gtk::ToggleButton::builder()
             .icon_name("edit-find-replace-symbolic")
             .tooltip_text("Replace (Ctrl+H)")
@@ -142,8 +163,8 @@ impl SearchWidgets {
         search_content.append(&replace_row);
 
         let bar = gtk::SearchBar::builder()
-            .child(&search_content)
-            .show_close_button(true)
+            .child(&clip_horizontally(&search_content))
+            .show_close_button(false)
             .build();
 
         bar.add_css_class("silk-find-bar");
@@ -464,8 +485,8 @@ impl App {
     /// Run a search command (from a keyboard shortcut)
     pub(super) fn update_search(&self, command: SearchCommand) {
         match command {
-            SearchCommand::Find => self.search.show(false),
-            SearchCommand::Replace => self.search.show(true),
+            SearchCommand::Find => self.search.toggle(false),
+            SearchCommand::Replace => self.search.toggle(true),
             SearchCommand::Next => self.search.step_or_show(true),
             SearchCommand::Previous => self.search.step_or_show(false),
         }

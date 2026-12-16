@@ -62,6 +62,26 @@ pub(super) fn register_app_icons() {
     }
 }
 
+/// Clip a bar's content horizontally instead of letting it set the pane's minimum width
+pub(super) fn clip_horizontally(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
+    let clip = gtk::ScrolledWindow::builder()
+        .hscrollbar_policy(gtk::PolicyType::External)
+        .vscrollbar_policy(gtk::PolicyType::Never)
+        .propagate_natural_height(true)
+        .kinetic_scrolling(false)
+        .hexpand(true)
+        .child(child)
+        .build();
+
+    // Swallow wheel/touchpad scrolling so the content never moves
+    let block_scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
+    block_scroll.set_propagation_phase(gtk::PropagationPhase::Capture);
+    block_scroll.connect_scroll(|_, _, _| gtk::glib::Propagation::Stop);
+    clip.add_controller(block_scroll);
+
+    clip
+}
+
 // Prompt before closing when the document has unsaved changes
 fn connect_close_request(
     root: &adw::ApplicationWindow,
