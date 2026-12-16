@@ -8,6 +8,7 @@ use sourceview5::prelude::*;
 
 use super::actions::{AboutAction, PreferencesAction, PrintAction, SaveAsAction};
 use super::document::build_buffer;
+use super::window::clip_horizontally;
 use super::window::{
     center_paned, connect_style_changes, register_app_icons, setup_gutter_style_manager,
 };
@@ -151,7 +152,7 @@ impl SimpleComponent for App {
                             #[watch]
                             set_reveal_bottom_bars: model.settings.format_toolbar,
                             add_top_bar: model.search.widget(),
-                            add_bottom_bar: &format_bar,
+                            add_bottom_bar: &format_clip,
 
                             #[wrap(Some)]
                             set_content = &gtk::ScrolledWindow {
@@ -221,6 +222,7 @@ impl SimpleComponent for App {
         let editor_vert_adj = scroll::build_editor_adjustment(&sender);
         format::register_icons();
         let format_bar = format::build_format_toolbar(&buffer, &editor_view);
+        let format_clip = clip_horizontally(&format_bar);
         let preferences = Preferences::builder()
             .launch(settings.clone())
             .forward(sender.input_sender(), Msg::SettingsChanged);
