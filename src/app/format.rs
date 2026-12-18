@@ -57,7 +57,7 @@ impl FormatKind {
             Self::Italic => "Italic (Ctrl+I)",
             Self::Strikethrough => "Strikethrough (Ctrl+Shift+X)",
             Self::Code => "Code (Ctrl+E)",
-            Self::Heading => "Heading (Cycles through levels 1–3)",
+            Self::Heading => "Heading (Cycles through levels 1–6)",
             Self::Quote => "Blockquote",
             Self::Bullets => "Unordered List",
             Self::Numbered => "Ordered List",

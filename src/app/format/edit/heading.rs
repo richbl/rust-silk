@@ -25,7 +25,7 @@ pub(super) fn cycle(chars: &[char], start: usize, end: usize) -> Edit {
 
     let next = match level {
         0 => 1,
-        1 | 2 => level + 1,
+        1..=5 => level + 1,
         _ => 0,
     };
     let new_marker = if next > 0 {
@@ -65,13 +65,23 @@ mod tests {
         let mut text = "Title".to_owned();
         let mut seen = Vec::new();
 
-        for _ in 0..4 {
+        for _ in 0..6 {
             let (out, _) = run(FormatKind::Heading, &text, (2, 2));
             seen.push(out.clone());
             text = out;
         }
 
-        assert_eq!(seen, ["# Title", "## Title", "### Title", "Title"]);
+        assert_eq!(
+            seen,
+            [
+                "# Title",
+                "## Title",
+                "### Title",
+                "#### Title",
+                "##### Title",
+                "###### Title",
+            ]
+        );
     }
 
     #[test]
@@ -95,7 +105,7 @@ mod tests {
 
     #[test]
     fn heading_deeper_than_three_returns_to_plain() {
-        let (out, _) = run(FormatKind::Heading, "#### Deep", (0, 0));
+        let (out, _) = run(FormatKind::Heading, "###### Deep", (0, 0));
         assert_eq!(out, "Deep");
     }
 
