@@ -144,7 +144,7 @@ impl Settings {
         let seq = WRITE_SEQ.fetch_add(1, Ordering::Relaxed);
         let stem = path
             .file_stem()
-            .and_then(|s| s.to_str())
+            .and_then(std::ffi::OsStr::to_str)
             .unwrap_or("config");
         let tmp_name = format!(".{stem}.{}.{seq}.tmp", std::process::id());
         let tmp = path.with_file_name(tmp_name);

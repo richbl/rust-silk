@@ -30,7 +30,7 @@ pub enum ViewMode {
 
 impl ViewMode {
     pub const ALL: [Self; 3] = [Self::EditorOnly, Self::PreviewOnly, Self::Both];
-    pub const LABELS: [&'static str; 3] = ["Editor Only", "Preview Only", "Editor and Preview"];
+    pub const LABELS: [&str; 3] = ["Editor Only", "Preview Only", "Editor and Preview"];
 
     /// Get the index of the current view mode
     pub fn index(self) -> u32 {
@@ -65,7 +65,7 @@ pub enum ColorScheme {
 
 impl ColorScheme {
     pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
-    pub const LABELS: [&'static str; 3] = ["Follow System", "Light", "Dark"];
+    pub const LABELS: [&str; 3] = ["Follow System", "Light", "Dark"];
 
     /// Get the index of the current color scheme
     pub fn index(self) -> u32 {
