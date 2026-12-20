@@ -25,7 +25,7 @@ const INSERT_IMAGE_ACTION: &str = "win.insert-image";
 
 impl FormatKind {
     // Toolbar layout: buttons in the same group sit together, with a separator between groups
-    const GROUPS: &'static [&'static [Self]] = &[
+    const GROUPS: &[&[Self]] = &[
         &[Self::Bold, Self::Italic, Self::Strikethrough, Self::Code],
         &[Self::Heading, Self::Quote],
         &[Self::Bullets, Self::Numbered, Self::Tasks],
