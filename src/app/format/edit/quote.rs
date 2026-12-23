@@ -4,6 +4,7 @@ use super::{
     Edit,
     line::{block, collect, content_indices, indent_len, no_op, shift_cursor},
 };
+use crate::app::format::edit::line::block_selection;
 
 /// Add or remove a block quote marker on the lines touched by the selection. Blank lines between
 /// quoted lines are quoted too, so a multi-paragraph selection stays a single quote
@@ -28,11 +29,7 @@ pub(super) fn toggle(chars: &[char], start: usize, end: usize) -> Edit {
         .all(|&i| marker_len(lines[i], indent_len(lines[i])).is_some());
     let cursor = (start == end).then(|| start - block_start);
     let (replacement, cursor_col) = rebuild_lines(&lines, &content, first, last, remove, cursor);
-    let selection = cursor.map_or(
-        (block_start, block_start + replacement.chars().count()),
-        |_| (block_start + cursor_col, block_start + cursor_col),
-    );
-
+    let selection = block_selection(block_start, &replacement, cursor, cursor_col);
     Edit {
         start: block_start,
         end: block_end,

@@ -6,6 +6,7 @@ use super::{
         block, collect, content_indices, indent_len, no_op, rebuild_target_lines, shift_cursor,
     },
 };
+use crate::app::format::edit::line::block_selection;
 
 const TASK_MARKER: &str = "- [ ] ";
 
@@ -33,10 +34,7 @@ pub(super) fn toggle(chars: &[char], start: usize, end: usize, kind: Kind) -> Ed
         .all(|&i| matches!(parse_prefix(lines[i]), (_, Some((current, _))) if current == kind));
     let cursor = (start == end).then(|| start - block_start);
     let (replacement, cursor_col) = rebuild_lines(&lines, &targets, kind, remove, cursor);
-    let selection = cursor.map_or(
-        (block_start, block_start + replacement.chars().count()),
-        |_| (block_start + cursor_col, block_start + cursor_col),
-    );
+    let selection = block_selection(block_start, &replacement, cursor, cursor_col);
 
     Edit {
         start: block_start,
