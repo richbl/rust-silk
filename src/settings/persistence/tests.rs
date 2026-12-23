@@ -40,6 +40,8 @@ fn default_values() {
             format_toolbar: false,
             indent_spaces: true,
             indent_width: 4,
+            spell_check: true,
+            spell_language: None,
             editor_background: PaneBackground::default(),
             preview_background: PaneBackground::default(),
             font: FontPreference::default(),
@@ -77,6 +79,8 @@ fn toml_round_trip_fully_populated() -> TestResult {
         format_toolbar: false,
         indent_spaces: false,
         indent_width: 8,
+        spell_check: false,
+        spell_language: Some("en_GB".to_owned()),
         window: WindowSettings {
             width: 1024,
             height: 768,
@@ -139,6 +143,14 @@ fn load_from_replaces_an_unsupported_indent_width() -> TestResult {
     let settings = Settings::load_from(&path);
     assert_eq!(settings.indent_width, 4);
     assert!(!settings.indent_spaces);
+    Ok(())
+}
+
+#[test]
+fn missing_spell_settings_fall_back_to_on_and_system_language() -> TestResult {
+    let parsed: Settings = toml::from_str("line_numbers = true")?;
+    assert!(parsed.spell_check);
+    assert_eq!(parsed.spell_language, None);
     Ok(())
 }
 
@@ -237,6 +249,8 @@ fn to_config_text_is_valid_toml_that_round_trips() -> TestResult {
         format_toolbar: false,
         indent_spaces: true,
         indent_width: 4,
+        spell_check: true,
+        spell_language: None,
         window: WindowSettings {
             width: 800,
             height: 600,
@@ -365,6 +379,8 @@ fn save_then_load_round_trips() -> TestResult {
         format_toolbar: false,
         indent_spaces: true,
         indent_width: 4,
+        spell_check: true,
+        spell_language: None,
         window: WindowSettings {
             width: 1111,
             height: 777,

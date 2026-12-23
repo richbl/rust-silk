@@ -42,8 +42,9 @@ fn welcome_text() -> String {
         - Choose color schemes and customize background colors\n  \
         - Choose a custom font to display in the editor and preview windows\n  \
         - Show/hide line numbers in the editor\n  \
-        - Set global tabbing/indenting behaviors\n  \
-        - Show/hide the formatting toolbar in the editor\n\n\
+        - Show/hide the formatting toolbar in the editor\n  \
+        - Enable multi-language spell checking in the editor\n  \
+        - Set global tabbing/indenting behaviors\n\n\
         ---\n"
     )
 }
@@ -201,7 +202,7 @@ mod tests {
         );
         assert!(html.contains(&format!("<h3>{ABOUT}</h3>")), "got: {html}");
         assert!(html.contains("<strong>Preferences</strong>"), "got: {html}");
-        assert_eq!(html.matches("<li>").count(), 13, "got: {html}");
+        assert_eq!(html.matches("<li>").count(), 14, "got: {html}");
     }
 
     #[test]

@@ -1,4 +1,7 @@
+# cSpell:disable
+
 id: io.github.richbl.rust-silk
+branch: stable
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
@@ -18,7 +21,7 @@ finish-args:
   # Network shares mounted by the file manager
   - --filesystem=xdg-run/gvfs
   - --filesystem=xdg-run/gvfsd
-  - --talk-name=org.gtk.vfs.*  
+  - --talk-name=org.gtk.vfs.*
 
 build-options:
   append-path: /usr/lib/sdk/rust-stable/bin
@@ -26,6 +29,23 @@ build-options:
     CARGO_HOME: /run/build/silk/cargo
 
 modules:
+  - name: libspelling
+    build-options:
+      no-debuginfo: true
+    cleanup:
+      - /include
+      - /lib/pkgconfig
+    buildsystem: meson
+    config-opts:
+      - -Ddocs=false
+      - -Dintrospection=disabled
+      - -Dvapi=false
+      - -Dsysprof=false
+    sources:
+      - type: archive
+        url: https://download.gnome.org/sources/libspelling/0.4/libspelling-0.4.9.tar.xz
+        sha256: d093fd35ae0f1c98fb58876505287fc0a885e47da9d2411d6d7cd595f34d4ebf
+
   - name: silk
     buildsystem: simple
     build-commands:

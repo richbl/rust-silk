@@ -161,19 +161,21 @@ Building **Silk** requires:
 * GTK4 development libraries
 * Libadwaita development libraries (version 1.5 or later)
 * WebKit for GTK4 development libraries
+* GtkSourceView 5 and libspelling development libraries
+* A spelling dictionary for your language (e.g., `hunspell-en-US`)
 * The `pkg-config` package
 * The `glib2-devel` package
 
 ##### Fedora
 
 ```text
-sudo dnf install gcc pkgconf-pkg-config glib2-devel gtk4-devel libadwaita-devel webkitgtk6.0-devel
+sudo dnf install gcc pkgconf-pkg-config glib2-devel gtk4-devel libadwaita-devel webkitgtk6.0-devel gtksourceview5-devel libspelling-devel
 ```
 
 ##### Debian/Ubuntu
 
 ```text
-sudo apt install build-essential pkg-config libglib2.0-dev-bin libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev
+sudo apt install build-essential pkg-config libglib2.0-dev-bin libgtk-4-dev libadwaita-1-dev libwebkitgtk-6.0-dev libgtksourceview-5-dev libspelling-1-dev
 ```
 
 #### Compiling the Silk Binary
@@ -207,7 +209,7 @@ A Flatpak can also be built and installed from a clone of the repository. It's c
 Instead, building the **Silk** Flatpak requires:
 
 * `flatpak` (see the [Flatpak setup guide](https://flatpak.org/setup/) for your distribution)
-* `pipx` (to run the crate-list generator below)
+* `pipx` and `curl` (to download and run the crate-list generator below, which requires network access)
 
 First, enable Flathub and install [Flatpak Builder](https://docs.flatpak.org/en/latest/flatpak-builder.html) (one-time setup):
 
@@ -219,7 +221,7 @@ flatpak install --user flathub org.flatpak.Builder
 Then, from the root of the repository, generate the list of Rust crates necessary, and then build and install the Flatpak:
 
 ```text
-pipx run build-aux/flatpak/flatpak-cargo-generator.py Cargo.lock -o build-aux/flatpak/cargo-sources.json
+build-aux/flatpak/generate-cargo-sources.sh
 flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub --force-clean \
   build-dir build-aux/flatpak/io.github.richbl.rust-silk.yml
 flatpak run io.github.richbl.rust-silk
@@ -228,6 +230,7 @@ flatpak run io.github.richbl.rust-silk
 > **Notes:**
 >
 > * `build-aux/flatpak/cargo-sources.json` is generated from `Cargo.lock` and is intentionally not part of the repository. Regenerate it whenever `Cargo.lock` gets updated (otherwise it will generate an error)
+> * `generate-cargo-sources.sh` downloads `flatpak-cargo-generator.py` from the [flatpak-builder-tools](https://github.com/flatpak/flatpak-builder-tools) project at a pinned commit and verifies its SHA-256 checksum before running it. The same script is used by the CI workflow. To update the generator, review the upstream changes and then update `TOOLS_REF` and `GENERATOR_SHA256` in the script
 > * The build creates the `build-dir/` and `.flatpak-builder/` folders. They can be deleted at any time once the Flatpak has been successfully built
 > * An `Unknown bus method ReloadConfig` warning may appear during installation. [This is a known Flatpak issue](https://github.com/flatpak/flatpak/issues/3342), and can be ignored
 
@@ -346,31 +349,32 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.11.1
+# v0.12.0
 
 view_mode = "both"
-color_scheme = "light"
+color_scheme = "system"
 sync_scroll = true
 line_numbers = true
 format_toolbar = true
 indent_spaces = true
 indent_width = 4
+spell_check = true
 
 [editor_background]
 enabled = true
-color = "rgb(133,180,147)"
+color = "rgb(163,170,189)"
 
 [preview_background]
 enabled = true
-color = "rgb(177,146,120)"
+color = "rgb(235,202,174)"
 
 [font]
 custom = true
-name = "Asap 14"
+name = "Liberation Serif 14"
 
 [window]
-width = 1743
-height = 1048
+width = 1412
+height = 960
 maximized = true
 fullscreened = false
 
@@ -405,8 +409,6 @@ flowchart LR
 
 While the intent of the project is to remain minimal, here are some ideas about possible additional features:
 
-* Spell checker?
-* Recent files list?
 * Flatpak packaging?
   * A local Flatpak is available in v0.10.0+
   * Future releases of **Silk** will likely also be made available directly through [FlatHub](https://flathub.org/)

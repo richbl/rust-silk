@@ -333,6 +333,8 @@ fn apply_sync_replaces_all_settings() {
         format_toolbar: false,
         indent_spaces: true,
         indent_width: 4,
+        spell_check: true,
+        spell_language: None,
         window: WindowSettings {
             width: 900,
             height: 700,
