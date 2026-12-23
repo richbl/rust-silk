@@ -5,6 +5,7 @@ use super::{
     line::{block, collect, content_indices, no_op, rebuild_target_lines, shift_cursor},
     list,
 };
+use crate::app::format::edit::line::block_selection;
 
 /// Indent (or unindent) the lines touched by the selection by one level. A list item brings its
 /// nested items (the more-indented lines right below it) along
@@ -53,10 +54,7 @@ pub(super) fn shift(
         return no_op(start, end);
     }
 
-    let selection = cursor.map_or(
-        (block_start, block_start + replacement.chars().count()),
-        |_| (block_start + cursor_col, block_start + cursor_col),
-    );
+    let selection = block_selection(block_start, &replacement, cursor, cursor_col);
 
     Edit {
         start: block_start,

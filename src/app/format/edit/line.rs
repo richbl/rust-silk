@@ -94,6 +94,21 @@ pub(super) fn rebuild_target_lines(
         .join("\n")
 }
 
+pub(super) fn block_selection(
+    block_start: usize,
+    replacement: &str,
+    cursor: Option<usize>,
+    cursor_col: usize,
+) -> (usize, usize) {
+    match cursor {
+        Some(_) => {
+            let pos = block_start + cursor_col;
+            (pos, pos)
+        }
+        None => (block_start, block_start + replacement.chars().count()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
