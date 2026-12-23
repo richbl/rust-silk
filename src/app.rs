@@ -10,6 +10,7 @@ mod preview;
 mod print;
 mod scroll;
 mod search;
+mod spelling;
 mod view_menu;
 mod window;
 
@@ -53,6 +54,8 @@ pub enum Msg {
     SettingsChanged(Settings),
     SetEditorBackground(bool),
     SetPreviewBackground(bool),
+    SetSpellCheck(bool),
+    SetSpellLanguage(Option<String>),
     EditorScrolled(f64),
     PreviewScrolled(f64),
     StyleChanged,
@@ -82,6 +85,7 @@ pub struct App {
     sync: ScrollSync,
     preferences: Controller<Preferences>,
     search: search::Search,
+    spelling: libspelling::TextBufferAdapter,
     controls: ViewControls,
     settings: Settings,
     file: Option<gio::File>,

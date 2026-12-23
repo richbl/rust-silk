@@ -40,6 +40,9 @@ pub struct Settings {
     pub format_toolbar: bool,
     pub indent_spaces: bool,
     pub indent_width: u32,
+    pub spell_check: bool,
+    /// Dictionary language code; `None` follows the system locale
+    pub spell_language: Option<String>,
     pub editor_background: PaneBackground,
     pub preview_background: PaneBackground,
     pub font: FontPreference,
@@ -56,6 +59,8 @@ impl Default for Settings {
             format_toolbar: false,
             indent_spaces: true,
             indent_width: DEFAULT_INDENT_WIDTH,
+            spell_check: true,
+            spell_language: None,
             editor_background: PaneBackground::default(),
             preview_background: PaneBackground::default(),
             font: FontPreference::default(),

@@ -12,7 +12,7 @@ use super::window::clip_horizontally;
 use super::window::{
     center_paned, connect_style_changes, register_app_icons, setup_gutter_style_manager,
 };
-use super::{App, Msg, appearance, format, preview, scroll, search, view_menu};
+use super::{App, Msg, appearance, format, preview, scroll, search, spelling, view_menu};
 use crate::preferences::Preferences;
 use crate::settings::Settings;
 
@@ -211,6 +211,7 @@ impl SimpleComponent for App {
         let editor_view = sourceview5::View::new();
         let search = search::build(&sender, &buffer, &editor_view);
         format::connect_list_continuation(&editor_view, &buffer);
+        let spelling = spelling::build(&sender, &buffer, &editor_view, &settings);
         connect_style_changes(&sender);
 
         let (gutter_style_manager, gutter_style_dir) = setup_gutter_style_manager();
@@ -240,6 +241,7 @@ impl SimpleComponent for App {
             sync: scroll::ScrollSync::default(),
             preferences,
             search,
+            spelling,
             controls,
             settings,
             file: None,
@@ -292,6 +294,8 @@ impl SimpleComponent for App {
             | Msg::SetColorScheme(_)
             | Msg::SetEditorBackground(_)
             | Msg::SetPreviewBackground(_)
+            | Msg::SetSpellCheck(_)
+            | Msg::SetSpellLanguage(_)
             | Msg::SettingsChanged(_)) => self.update_settings(msg),
             msg @ (Msg::ShowPreferences | Msg::ShowAbout | Msg::Toast(_)) => self.update_ui(msg),
             Msg::Print => self.print(&sender),

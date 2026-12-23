@@ -437,6 +437,9 @@ impl App {
             eprintln!("Silk: could not save settings: {e}");
         }
 
+        // A no-op when the change came from the editor's context menu
+        self.spelling.set_enabled(self.settings.spell_check);
+
         let effects = Effects::between(&old, &self.settings);
         if effects.color_scheme {
             adw::StyleManager::default().set_color_scheme(self.settings.color_scheme.to_adw());
@@ -485,7 +488,7 @@ impl App {
         self.buffer.set_style_scheme(Some(&scheme));
     }
 
-    // Handle the settings-related messages (view mode, color scheme, preferences dialog)
+    // Handle the settings-related messages (view mode, color scheme, spelling, preferences dialog)
     pub(super) fn update_settings(&mut self, msg: Msg) {
         match msg {
             Msg::SetViewMode(view_mode) => {
@@ -511,6 +514,16 @@ impl App {
                 let mut next = self.settings.clone();
                 next.preview_background
                     .set_enabled(on, &default_custom_color());
+                self.apply_settings(next, false);
+            }
+            Msg::SetSpellCheck(on) => {
+                let mut next = self.settings.clone();
+                next.spell_check = on;
+                self.apply_settings(next, false);
+            }
+            Msg::SetSpellLanguage(language) => {
+                let mut next = self.settings.clone();
+                next.spell_language = language;
                 self.apply_settings(next, false);
             }
             _ => unreachable!("settings handler called with unexpected message"),
