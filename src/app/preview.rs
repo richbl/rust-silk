@@ -94,6 +94,12 @@ pub(super) fn build_preview(sender: &ComponentSender<App>) -> WebView {
     web_view.set_hexpand(true);
     web_view.set_vexpand(true);
 
+    connect_preview_signals(&web_view, sender);
+
+    web_view
+}
+// Set up listeners
+fn connect_preview_signals(web_view: &WebView, sender: &ComponentSender<App>) {
     let sender = sender.clone();
     web_view.connect_load_changed(move |_, event| {
         if event == webkit6::LoadEvent::Finished {
@@ -101,44 +107,67 @@ pub(super) fn build_preview(sender: &ComponentSender<App>) -> WebView {
         }
     });
 
-    web_view.connect_decide_policy(|web_view, decision, kind| {
-        use webkit6::{NavigationPolicyDecision, NavigationType, PolicyDecisionType};
+    web_view.connect_context_menu(|_, menu, _| remove_navigation_items(menu));
+    web_view.connect_decide_policy(handle_navigation_policy);
+}
 
-        if !matches!(
-            kind,
-            PolicyDecisionType::NavigationAction | PolicyDecisionType::NewWindowAction
+// Remove all elements from the default right-click menu
+fn remove_navigation_items(menu: &webkit6::ContextMenu) -> bool {
+    use webkit6::ContextMenuAction as Action;
+
+    for item in menu.items() {
+        if matches!(
+            item.stock_action(),
+            Action::GoBack | Action::GoForward | Action::Stop | Action::Reload
         ) {
+            menu.remove(&item);
+        }
+    }
+    menu.n_items() == 0 // suppress the menu if nothing is left
+}
+
+// Keep fragment links in WebKit, block history/reload navigation, and open other clicked links
+// externally
+fn handle_navigation_policy(
+    web_view: &WebView,
+    decision: &webkit6::PolicyDecision,
+    kind: webkit6::PolicyDecisionType,
+) -> bool {
+    use webkit6::{NavigationPolicyDecision, NavigationType, PolicyDecisionType};
+
+    if !matches!(
+        kind,
+        PolicyDecisionType::NavigationAction | PolicyDecisionType::NewWindowAction
+    ) {
+        return false;
+    }
+
+    let Some(nav) = decision.downcast_ref::<NavigationPolicyDecision>() else {
+        return false;
+    };
+    let Some(action) = nav.navigation_action() else {
+        return false;
+    };
+    match action.navigation_type() {
+        NavigationType::LinkClicked => {}
+        NavigationType::Reload | NavigationType::BackForward => {
+            decision.ignore();
+            return true;
+        }
+        _ => return false,
+    }
+
+    if let Some(uri) = action.request().and_then(|r| r.uri()) {
+        // Links within the page (such as footnote references) are left to scroll as usual
+        if is_same_page_link(&uri, web_view.uri().as_deref()) {
             return false;
         }
 
-        let Some(nav) = decision.downcast_ref::<NavigationPolicyDecision>() else {
-            return false;
-        };
-        let Some(action) = nav.navigation_action() else {
-            return false;
-        };
-        if action.navigation_type() != NavigationType::LinkClicked {
-            return false;
-        }
+        gtk::UriLauncher::new(&uri).launch(None::<&gtk::Window>, None::<&gio::Cancellable>, |_| {});
+    }
 
-        if let Some(uri) = action.request().and_then(|r| r.uri()) {
-            // Links within the page (such as footnote references) are left to scroll as usual
-            if is_same_page_link(&uri, web_view.uri().as_deref()) {
-                return false;
-            }
-
-            gtk::UriLauncher::new(&uri).launch(
-                None::<&gtk::Window>,
-                None::<&gio::Cancellable>,
-                |_| {},
-            );
-        }
-
-        decision.ignore();
-        true
-    });
-
-    web_view
+    decision.ignore();
+    true
 }
 
 #[cfg(test)]

@@ -349,7 +349,7 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.12.0
+# v0.12.1
 
 view_mode = "both"
 color_scheme = "system"
