@@ -81,6 +81,12 @@ macro_rules! connect_preferences_handlers {
             s.input(PrefsMsg::SpellCheck(row.is_active()));
         });
         let s = $sender.clone();
+        $widgets
+            .remote_images_row
+            .connect_active_notify(move |row| {
+                s.input(PrefsMsg::RemoteImages(row.is_active()));
+            });
+        let s = $sender.clone();
         $widgets.preview_color.connect_rgba_notify(move |button| {
             s.input(PrefsMsg::PreviewColor(button.rgba()));
         });
@@ -101,6 +107,7 @@ pub enum PrefsMsg {
     IndentSpaces(bool),
     IndentWidth(u32),
     SpellCheck(bool),
+    RemoteImages(bool),
     ViewMode(ViewMode),
     Scheme(ColorScheme),
     EditorCustom(bool),
@@ -164,6 +171,7 @@ fn apply(current: &Settings, msg: PrefsMsg, default_color: &str) -> Settings {
         PrefsMsg::IndentSpaces(on) => next.indent_spaces = on,
         PrefsMsg::IndentWidth(width) => next.indent_width = sanitize_indent_width(width),
         PrefsMsg::SpellCheck(on) => next.spell_check = on,
+        PrefsMsg::RemoteImages(on) => next.remote_images = on,
         PrefsMsg::FontCustom(on) => next.font.set_custom(on, &fonts::system_monospace_font()),
         PrefsMsg::FontName(name) => next.font.set_name(name),
         PrefsMsg::ViewMode(mode) => next.view_mode = mode,
@@ -316,6 +324,17 @@ impl SimpleComponent for Preferences {
                         set_selected: indent_width_index(model.settings.indent_width),
                     },
                 },
+
+                add = &adw::PreferencesGroup {
+                    set_title: "Preview",
+
+                    #[name = "remote_images_row"]
+                    add = &adw::SwitchRow {
+                        set_title: "Display Remote Images",
+                        #[watch]
+                        set_active: model.settings.remote_images,
+                    },
+                },                
             },
         }
     }

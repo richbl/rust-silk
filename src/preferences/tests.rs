@@ -335,6 +335,7 @@ fn apply_sync_replaces_all_settings() {
         indent_width: 4,
         spell_check: true,
         spell_language: None,
+        remote_images: false,
         window: WindowSettings {
             width: 900,
             height: 700,

@@ -80,6 +80,7 @@ It's also a practical exercise in building a modern, idiomatic [GTK4](https://do
   * Window size, maximized and fullscreen state, and application preferences persist between sessions
 * **Safe, Sandboxed Preview Window**
   * Scripts, remote stylesheets, frames and network access are blocked inside the preview window in compliance with [Content-Security-Policy (CSP)](https://en.wikipedia.org/wiki/Content_Security_Policy) standards
+    * Optionally, enable display of remote images
 
 ## Installation
 
@@ -292,6 +293,8 @@ A `•` before the file name in the title bar means the document has unsaved cha
   * A toggle option to hide/display the formatting toolbar below the editor (off by default)
 * **Insert Spaces Instead of Tabs** and **Indent Width**
   * Whether `Tab` types spaces (the default) or a tab character, and how wide an indent is (2, 4 or 8)
+* **Display Remote Images**
+  * A toggle option to hide/display remote images
 
 ### Keyboard Shortcuts
 
@@ -334,6 +337,8 @@ which is normally `~/.config/silk/config.toml` (or `~/.var/app/io.github.richbl.
 | `format_toolbar` | `true` or `false` | Show the Markdown formatting toolbar in the editor |
 | `indent_spaces` | `true` (default) or `false` | Type spaces instead of a tab character when pressing `Tab` |
 | `indent_width` | `2`, `4` (default) or `8` | Indent width in spaces. Other values are reset to `4` |
+| `spell_check` | `true` or `false` | Enable the use of a multi-language spell checker |
+| `remote_images` | `true` or `false` | Enable the display of remote images in the preview window |
 | `editor_background` | a color string | Custom editor background color |
 | `preview_background` | a color string | Custom preview background color |
 | `[font]` custom | `true` or `false` | Enable the use of a custom font |
@@ -349,7 +354,7 @@ Colors can be any color string GTK understands, such as `"#1e1e2e"`, `"rgb(30,30
 
 ```toml
 # Silk Configuration (TOML)
-# v0.12.1
+# v0.12.2
 
 view_mode = "both"
 color_scheme = "system"
@@ -359,6 +364,7 @@ format_toolbar = true
 indent_spaces = true
 indent_width = 4
 spell_check = true
+remote_images = true
 
 [editor_background]
 enabled = true

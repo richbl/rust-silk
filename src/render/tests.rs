@@ -322,3 +322,18 @@ fn custom_font_size_is_not_overridden_for_printing() {
     assert!(added.contains("pre { font-size: 0.8em; }"));
     assert!(!added.contains("10pt"));
 }
+
+// with_image_policy: the remote image preference
+
+#[test]
+fn remote_images_are_allowed_when_enabled() {
+    let shell = shell_html(ColorScheme::System, None);
+    assert_eq!(with_image_policy(shell.clone(), true), shell);
+}
+
+#[test]
+fn disabling_remote_images_keeps_local_and_embedded_ones() {
+    let shell = with_image_policy(shell_html(ColorScheme::System, None), false);
+    assert!(shell.contains("img-src data: file:;"), "got: {shell}");
+    assert!(!shell.contains("https:"), "got: {shell}");
+}

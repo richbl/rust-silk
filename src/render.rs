@@ -21,7 +21,20 @@ pub fn markdown_to_html(markdown: &str) -> String {
 }
 
 // The CSP blocks scripts, remote styles, frames and network access inside the previewed document.
-// Raw HTML in Markdown is passed through by the pulldown-cmark crate logic.
+// Raw HTML in Markdown is passed through by the pulldown-cmark crate logic. Image sources allowed
+// by the shell's CSP, with and without the network
+const ALL_IMAGES: &str = "img-src https: data: file:;";
+const LOCAL_IMAGES: &str = "img-src data: file:;";
+
+/// Restricts a shell page to local and embedded images (unless remote links are enabled)
+pub fn with_image_policy(shell: String, remote_images: bool) -> String {
+    if remote_images {
+        shell
+    } else {
+        shell.replacen(ALL_IMAGES, LOCAL_IMAGES, 1)
+    }
+}
+
 const SHELL: &str = r#"<!DOCTYPE html>
 <html>
 <head>

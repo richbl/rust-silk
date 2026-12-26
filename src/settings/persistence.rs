@@ -41,8 +41,8 @@ pub struct Settings {
     pub indent_spaces: bool,
     pub indent_width: u32,
     pub spell_check: bool,
-    /// Dictionary language code; `None` follows the system locale
     pub spell_language: Option<String>,
+    pub remote_images: bool,
     pub editor_background: PaneBackground,
     pub preview_background: PaneBackground,
     pub font: FontPreference,
@@ -61,6 +61,7 @@ impl Default for Settings {
             indent_width: DEFAULT_INDENT_WIDTH,
             spell_check: true,
             spell_language: None,
+            remote_images: true,
             editor_background: PaneBackground::default(),
             preview_background: PaneBackground::default(),
             font: FontPreference::default(),

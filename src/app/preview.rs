@@ -3,12 +3,14 @@
 use relm4::adw::prelude::*;
 use relm4::gtk::{self, gdk, gio};
 use relm4::prelude::*;
+use std::cell::RefCell;
+use std::rc::Rc;
 use webkit6::WebView;
 use webkit6::prelude::*;
 
 use super::{App, Msg};
 use crate::fonts;
-use crate::render::{markdown_to_html, shell_html, with_font};
+use crate::render::{markdown_to_html, shell_html, with_font, with_image_policy};
 use crate::settings::parse_color;
 
 /// The base URI of the preview page: the document's folder, so that relative image paths resolve
@@ -45,8 +47,8 @@ impl App {
     pub(super) fn sync_preview_base(&mut self) {
         let base = base_uri(self.file.as_ref());
 
-        if base != self.preview_base {
-            self.preview_base = base;
+        if base != *self.preview_base.borrow() {
+            self.preview_base.replace(base);
             self.reload_shell();
         }
     }
@@ -77,29 +79,33 @@ impl App {
             .and_then(parse_color)
             .unwrap_or(gdk::RGBA::new(0.0, 0.0, 0.0, 0.0));
         self.web_view.set_background_color(&rgba);
+
         let font = fonts::renderable_font(&self.settings.font, &self.web_view.pango_context());
         let font = font.as_ref().map(fonts::css_declarations);
-        let shell = shell_html(self.settings.color_scheme, background);
+
+        let shell = with_image_policy(
+            shell_html(self.settings.color_scheme, background),
+            self.settings.remote_images,
+        );
         self.web_view.load_html(
             &with_font(shell, font.as_deref()),
-            Some(self.preview_base.as_str()),
+            Some(self.preview_base.borrow().as_str()),
         );
     }
 }
 
 // Build the preview web view and handle loading and external links
-pub(super) fn build_preview(sender: &ComponentSender<App>) -> WebView {
+pub(super) fn build_preview(sender: &ComponentSender<App>, base: Rc<RefCell<String>>) -> WebView {
     let manager = super::scroll::build_content_manager(sender);
     let web_view = WebView::builder().user_content_manager(&manager).build();
     web_view.set_hexpand(true);
     web_view.set_vexpand(true);
 
-    connect_preview_signals(&web_view, sender);
+    // Scripts in page markup never run; the app's own injected scripts will
+    if let Some(settings) = WebViewExt::settings(&web_view) {
+        settings.set_enable_javascript_markup(false);
+    }
 
-    web_view
-}
-// Set up listeners
-fn connect_preview_signals(web_view: &WebView, sender: &ComponentSender<App>) {
     let sender = sender.clone();
     web_view.connect_load_changed(move |_, event| {
         if event == webkit6::LoadEvent::Finished {
@@ -107,23 +113,26 @@ fn connect_preview_signals(web_view: &WebView, sender: &ComponentSender<App>) {
         }
     });
 
-    web_view.connect_context_menu(|_, menu, _| remove_navigation_items(menu));
-    web_view.connect_decide_policy(handle_navigation_policy);
-}
+    web_view.connect_decide_policy(move |web_view, decision, kind| {
+        handle_navigation_policy(web_view, decision, kind, &base.borrow())
+    });
 
-// Remove all elements from the default right-click menu
-fn remove_navigation_items(menu: &webkit6::ContextMenu) -> bool {
-    use webkit6::ContextMenuAction as Action;
+    // Remove the menu entries that have no value in a preview
+    web_view.connect_context_menu(|_, menu, _| {
+        use webkit6::ContextMenuAction as Action;
 
-    for item in menu.items() {
-        if matches!(
-            item.stock_action(),
-            Action::GoBack | Action::GoForward | Action::Stop | Action::Reload
-        ) {
-            menu.remove(&item);
+        for item in menu.items() {
+            if matches!(
+                item.stock_action(),
+                Action::GoBack | Action::GoForward | Action::Stop | Action::Reload
+            ) {
+                menu.remove(&item);
+            }
         }
-    }
-    menu.n_items() == 0 // suppress the menu if nothing is left
+        menu.n_items() == 0
+    });
+
+    web_view
 }
 
 // Keep fragment links in WebKit, block history/reload navigation, and open other clicked links
@@ -132,6 +141,7 @@ fn handle_navigation_policy(
     web_view: &WebView,
     decision: &webkit6::PolicyDecision,
     kind: webkit6::PolicyDecisionType,
+    base: &str,
 ) -> bool {
     use webkit6::{NavigationPolicyDecision, NavigationType, PolicyDecisionType};
 
@@ -145,20 +155,27 @@ fn handle_navigation_policy(
     let Some(nav) = decision.downcast_ref::<NavigationPolicyDecision>() else {
         return false;
     };
+
     let Some(action) = nav.navigation_action() else {
         return false;
     };
+
+    let uri = action.request().and_then(|r| r.uri());
+
     match action.navigation_type() {
+
         NavigationType::LinkClicked => {}
-        NavigationType::Reload | NavigationType::BackForward => {
+        NavigationType::Other if uri.as_ref().is_some_and(|u| u.as_str() == base) => {
+            return false;
+        }
+        _ => {
             decision.ignore();
             return true;
         }
-        _ => return false,
     }
 
-    if let Some(uri) = action.request().and_then(|r| r.uri()) {
-        // Links within the page (such as footnote references) are left to scroll as usual
+    if let Some(uri) = uri {
+        // Links within the page (such as footnote references) are good
         if is_same_page_link(&uri, web_view.uri().as_deref()) {
             return false;
         }
