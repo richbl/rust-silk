@@ -82,6 +82,7 @@ pub struct App {
     gutter_style_dir: std::path::PathBuf,
     web_view: WebView,
     print_operation: Option<webkit6::PrintOperation>,
+    editor_view: sourceview5::View,
     editor_css: gtk::CssProvider,
     editor_vert_adj: gtk::Adjustment,
     sync: ScrollSync,
