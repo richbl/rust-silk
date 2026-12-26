@@ -302,6 +302,7 @@ impl App {
         let path = super::file::image_reference(self.file.as_ref(), file);
         let edit = image_from_path(&self.text(), selection_offsets(&self.buffer), &path);
         apply_edit(&self.buffer, &edit);
+        self.editor_view.grab_focus();
     }
 
     /// Run a formatting command against the editor's current selection
@@ -312,6 +313,7 @@ impl App {
         };
         let edit = apply(kind, &self.text(), selection_offsets(&self.buffer), indent);
         apply_edit(&self.buffer, &edit);
+        self.editor_view.grab_focus();
     }
 }
 

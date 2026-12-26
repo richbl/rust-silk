@@ -239,6 +239,7 @@ impl SimpleComponent for App {
             print_operation: None,
             gutter_style_manager,
             gutter_style_dir,
+            editor_view: editor_view.clone(),
             editor_css,
             editor_vert_adj,
             sync: scroll::ScrollSync::default(),
