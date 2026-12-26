@@ -44,7 +44,8 @@ fn welcome_text() -> String {
         - Show/hide line numbers in the editor\n  \
         - Show/hide the formatting toolbar in the editor\n  \
         - Enable multi-language spell checking in the editor\n  \
-        - Set global tabbing/indenting behaviors\n\n\
+        - Set global tabbing/indenting behaviors\n  \
+        - Toggle the display of remote images\n\n\
         ---\n"
     )
 }
@@ -202,7 +203,7 @@ mod tests {
         );
         assert!(html.contains(&format!("<h3>{ABOUT}</h3>")), "got: {html}");
         assert!(html.contains("<strong>Preferences</strong>"), "got: {html}");
-        assert_eq!(html.matches("<li>").count(), 14, "got: {html}");
+        assert_eq!(html.matches("<li>").count(), 15, "got: {html}");
     }
 
     #[test]

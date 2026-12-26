@@ -33,6 +33,7 @@ impl Effects {
                 || old.editor_background.active_color() != new.editor_background.active_color(),
             reload_shell: font
                 || color_scheme
+                || old.remote_images != new.remote_images
                 || old.preview_background.active_color() != new.preview_background.active_color(),
         }
     }

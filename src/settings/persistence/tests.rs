@@ -42,6 +42,7 @@ fn default_values() {
             indent_width: 4,
             spell_check: true,
             spell_language: None,
+            remote_images: true,
             editor_background: PaneBackground::default(),
             preview_background: PaneBackground::default(),
             font: FontPreference::default(),
@@ -81,6 +82,7 @@ fn toml_round_trip_fully_populated() -> TestResult {
         indent_width: 8,
         spell_check: false,
         spell_language: Some("en_GB".to_owned()),
+        remote_images: false,
         window: WindowSettings {
             width: 1024,
             height: 768,
@@ -251,6 +253,7 @@ fn to_config_text_is_valid_toml_that_round_trips() -> TestResult {
         indent_width: 4,
         spell_check: true,
         spell_language: None,
+        remote_images: false,
         window: WindowSettings {
             width: 800,
             height: 600,
@@ -381,6 +384,7 @@ fn save_then_load_round_trips() -> TestResult {
         indent_width: 4,
         spell_check: true,
         spell_language: None,
+        remote_images: false,
         window: WindowSettings {
             width: 1111,
             height: 777,

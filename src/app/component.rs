@@ -5,6 +5,8 @@ use relm4::adw::prelude::*;
 use relm4::gtk::{self, gio};
 use relm4::prelude::*;
 use sourceview5::prelude::*;
+use std::cell::RefCell;
+use std::rc::Rc;
 
 use super::actions::{AboutAction, PreferencesAction, PrintAction, SaveAsAction};
 use super::document::build_buffer;
@@ -216,7 +218,8 @@ impl SimpleComponent for App {
 
         let (gutter_style_manager, gutter_style_dir) = setup_gutter_style_manager();
 
-        let web_view = preview::build_preview(&sender);
+        let preview_base = Rc::new(RefCell::new(preview::base_uri(None)));
+        let web_view = preview::build_preview(&sender, Rc::clone(&preview_base));
         let editor_css = appearance::build_editor_css();
         let toasts = adw::ToastOverlay::new();
         let (view_popover, controls) = view_menu::build_view_popover(&sender, &settings);
@@ -247,7 +250,7 @@ impl SimpleComponent for App {
             file: None,
             dirty: false,
             preview_ready: false,
-            preview_base: preview::base_uri(None),
+            preview_base,
         };
 
         register_app_icons();

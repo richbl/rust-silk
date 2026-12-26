@@ -20,6 +20,8 @@ use relm4::gtk::{self, gio};
 use relm4::prelude::*;
 use scroll::ScrollSync;
 use search::SearchCommand;
+use std::cell::RefCell;
+use std::rc::Rc;
 use webkit6::WebView;
 
 use crate::preferences::Preferences;
@@ -91,5 +93,5 @@ pub struct App {
     file: Option<gio::File>,
     dirty: bool,
     preview_ready: bool,
-    preview_base: String,
+    preview_base: Rc<RefCell<String>>,
 }
